@@ -1,0 +1,115 @@
+# Provider Lens
+
+**Which provider is actually answering this chat?** Provider Lens adds one chip
+to the Hermes Desktop status bar that names the provider serving the focused
+chat, and tells you when Hermes falls back to another one.
+
+<!-- screenshots: docs/chip.png, docs/popover.png -->
+
+## What you see
+
+| Chip | Meaning |
+|---|---|
+| `Claude (sub)` (normal colour) | Provider confirmed by the running agent in this chat. |
+| `Claude (sub)` (muted) | The selected route. Nothing has confirmed it at runtime yet. |
+| `Claude (sub)` (amber) | Hermes reported a fallback in this chat. Stays amber for the duration you set. |
+| `Provider unknown` | No focused chat, gateway disconnected, ambiguous route, or the last confirmation expired. |
+
+Hover the chip for details: provider ID, whether the route is confirmed, and a
+queued change for the next turn. Click it for the settings popover.
+
+The label names the **payer**, not the model vendor, and says how it is paid
+when the provider ID settles it:
+
+| Suffix | Provider IDs |
+|---|---|
+| `(sub)` subscription login | `claude-subscription-directsdk-experimental` (Claude), `openai-codex` (ChatGPT), `xai-oauth` (xAI, SuperGrok / Premium+), `alibaba-coding-plan` (Qwen), `copilot` |
+| `(API)` API key | `openai-api` (OpenAI), `xai`, `openrouter`, `deepseek`, `alibaba` (Qwen), `minimax`, `minimax-cn` |
+| none | IDs that serve both kinds of login: `nous`, `zai`, `kimi-coding`, `qwen-oauth`, `minimax-oauth`, `gemini` |
+
+A plain `anthropic` provider shows `Claude (auth unknown)`, because API keys and
+Claude OAuth tokens share that ID. Claude served through Nous shows `Nous`. Any
+other provider shows Hermes' own catalog name for its exact ID (the name in the
+model picker), or `Unknown provider: <id>` if Hermes has none. The provider is
+never guessed from the model name.
+
+## Settings
+
+Click the chip:
+
+- **Selected route**: the provider picked for this chat, with its chip label.
+- **Next turn →**: a pick that takes effect from the next turn.
+- **When a fallback happens**
+  - *Highlight chip* (on by default) and *Highlight for* 30 s / 1 min / 5 min
+  - *In-app popup*: Off / 5 seconds / Until dismissed (default)
+  - *System notification* (off by default; only while Hermes is in the background)
+
+Settings are saved in the plugin's own Desktop storage.
+
+## Install
+
+From the catalog (once listed):
+
+```sh
+hermes plugins install provider-lens
+```
+
+or straight from Git:
+
+```sh
+hermes plugins install ChrisDOE7/hermes-provider-lens
+```
+
+Then turn it on in **Capabilities → Plugins** (Desktop plugins install switched
+off). Requires Hermes 1.0.3 or newer.
+
+## How it decides
+
+- **Confirmed provider**: only from the focused chat's own gateway, matched
+  by connection, profile and session: a canonical `session.info` from the
+  running agent, or provider-stamped `session.usage` for the current turn.
+  Observations expire after 2 minutes. Two conflicting claims at the same
+  revision show `Provider unknown` instead of picking one.
+- **Fallback**: only a `status.update` event of kind `fallback` for this chat.
+  Its text is shown as Hermes reported it (route, short reason, retry hint)
+  and is never parsed into the provider state.
+- **Provider change**: two confirmed providers in a row that differ produce
+  one neutral info notice (`Provider change confirmed: Nous → xAI`).
+
+## Limitations
+
+- Fallback notices can be suppressed (`display.suppress_warning_notifications`)
+  or missed during a disconnect, so no alert does not prove no fallback.
+- A deferred model pick does not report its provider, so the next turn shows
+  `Selection changed` without a destination.
+- Covers the focused main chat, not auxiliary calls or subagents.
+- English UI only.
+
+## Privacy and disclosure
+
+Provider Lens is a Desktop-only plugin (`desktop/plugin.js`) and uses only the
+Desktop plugin SDK.
+
+- **Reads:** gateway events for the focused chat, plus two read-only gateway
+  calls to that chat's own profile: `session.info` (runtime provider) and
+  `model.options` (selected provider and catalog names).
+- **Writes:** its own settings to Desktop plugin storage.
+- **Notifications:** in-app popups, and OS notifications only if you turn them on.
+- **No** network calls, file access, shell commands, credentials, agent tools,
+  hooks, middleware, background processes or telemetry.
+
+## Development
+
+```sh
+npm test          # 36 behavioural tests: real plugin.js, mocked SDK, fake clock
+npm run check     # syntax check
+hermes plugins validate .
+```
+
+The tests run without a display or model calls. To try local changes, copy
+`desktop/plugin.js` to `~/.hermes/desktop-plugins/provider-lens/plugin.js`.
+Desktop hot-reloads it.
+
+## License
+
+MIT
