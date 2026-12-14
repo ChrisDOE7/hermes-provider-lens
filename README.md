@@ -4,7 +4,12 @@
 to the Hermes Desktop status bar that names the provider serving the focused
 chat, and tells you when Hermes falls back to another one.
 
-<!-- screenshots: docs/chip.png, docs/popover.png -->
+<p align="center">
+  <img src="docs/settings.png" alt="Provider Lens settings popover: selected route card and fallback alert settings" width="420">
+</p>
+<p align="center">
+  <img src="docs/fallback-popup.png" alt="Fallback popup: [Claude (sub)] claude-opus-5-5 → [ChatGPT (sub)] gpt-5.5, usage limit reached, retry in ~300 s" width="720">
+</p>
 
 ## What you see
 
