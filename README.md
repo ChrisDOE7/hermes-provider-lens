@@ -41,7 +41,7 @@ Click the chip:
 - **Next turn →**: a pick that takes effect from the next turn.
 - **When a fallback happens**
   - *Highlight chip* (on by default) and *Highlight for* 30 s / 1 min / 5 min
-  - *In-app popup*: Off / 5 seconds / Until dismissed (default)
+  - *Popup* (in-app): Off / 5 s / Until dismissed (default)
   - *System notification* (off by default; only while Hermes is in the background)
 
 Settings are saved in the plugin's own Desktop storage.

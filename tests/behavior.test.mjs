@@ -485,6 +485,7 @@ test('choices use the app SegmentedControl and switches, not native form control
   assert.deepEqual([...segments(h, 'Fallback popup').props.options].map(o => o.id).slice(), ['off', 'temporary', 'dismiss'])
   // Labels such as "Until dismissed" stay on one line.
   assert.equal(segments(h, 'Fallback popup').props.sizing, 'content')
+  assert.deepEqual([...segments(h, 'Fallback popup').props.options].map(o => o.label), ['Off', '5 s', 'Until dismissed'])
   assert.equal(segments(h, 'Highlight duration').props.sizing, 'equal')
   assert.equal(control(h, 'Fallback highlight').type, 'Switch')
   assert.equal(control(h, 'System notifications').type, 'Switch')

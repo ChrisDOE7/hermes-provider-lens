@@ -10,7 +10,7 @@ First public release.
   (e.g. `Claude (sub)`, `ChatGPT (sub)`, `OpenRouter (API)`); no suffix for IDs
   that serve both.
 - Fallback alerts: amber chip highlight (30 s / 1 min / 5 min), in-app popup
-  (off / 5 seconds / until dismissed), optional system notification.
+  (off / 5 s / until dismissed), optional system notification.
 - A confirmed provider change gets one neutral info notice, never called a
   fallback.
 - Providers outside the built-in payer map show Hermes' own catalog name for

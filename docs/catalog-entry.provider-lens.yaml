@@ -11,7 +11,7 @@ description: >-
   confirmed from the running agent rather than guessed from the model name,
   with the selected route shown muted until a turn confirms it. When Hermes
   reports a fallback the chip turns amber for 30 s to 5 min, and an in-app
-  popup (off, 5 seconds or until dismissed) and an optional system
+  popup (off, 5 s or until dismissed) and an optional system
   notification show the route and the short reason. A confirmed provider
   change gets one neutral notice. Disclosure — Desktop-only (desktop/plugin.js
   inside the plugin SDK surface); reads the focused chat's gateway events and

@@ -144,7 +144,7 @@ const EYEBROW = {
   textTransform: 'uppercase', color: 'var(--ui-text-tertiary)'
 }
 const DURATIONS = [['30000', '30 s'], ['60000', '1 min'], ['300000', '5 min']]
-const POPUPS = [['off', 'Off'], ['temporary', '5 seconds'], ['dismiss', 'Until dismissed']]
+const POPUPS = [['off', 'Off'], ['temporary', '5 s'], ['dismiss', 'Until dismissed']]
 
 function shortLabel(raw) {
   if (!validId(raw)) return null
@@ -211,15 +211,13 @@ function NextTurn({ data }) {
   })
 }
 
-function Setting({ title, tip, dim, stacked, children }) {
+function Setting({ title, tip, dim, children }) {
   const text = jsx('span', {
     style: { color: dim ? 'var(--ui-text-tertiary)' : 'var(--ui-text-primary)', cursor: tip ? 'help' : undefined },
     children: title
   })
   return jsxs('div', {
-    style: stacked
-      ? { display: 'grid', gap: '0.4rem', padding: '0.55rem 0' }
-      : { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', minHeight: '2rem', padding: '0.3rem 0' },
+    style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', minHeight: '2rem', padding: '0.3rem 0' },
     children: [tip ? jsx(Tip, { label: tip, side: 'left', children: text }) : text, children]
   })
 }
@@ -228,8 +226,8 @@ function Segments({ name, value, choices, change, disabled, fit }) {
   return jsx('div', {
     role: 'group', 'aria-label': name, 'aria-disabled': disabled || undefined,
     children: jsx(SegmentedControl, {
-      // Content sizing: each option is as wide as its label, so none wraps
-      // ("Until dismissed"); equal sizing squeezes all three into a third.
+      // Content sizing: each option is as wide as its label, so "Until
+      // dismissed" stays on one line and the group fits beside its row label.
       sizing: fit ? 'content' : 'equal', disabled: Boolean(disabled), value,
       options: choices.map(([id, text]) => ({ id, label: text })),
       onChange: id => { if (!disabled) change(id) }
@@ -274,7 +272,7 @@ function Panel() {
           })
         }),
         jsx(Setting, {
-          title: 'In-app popup', stacked: true,
+          title: 'Popup', tip: 'In-app notice inside Hermes',
           children: jsx(Segments, {
             name: 'Fallback popup', value: options.popup, choices: POPUPS, fit: true,
             change: v => update({ popup: v })
