@@ -13,4 +13,4 @@ jobs:
         with:
           node-version: 22
       - run: node --check desktop/plugin.js
-      - run: node --no-warnings --experimental-vm-modules --test tests/
+      - run: node --no-warnings --experimental-vm-modules --test tests/*.test.mjs

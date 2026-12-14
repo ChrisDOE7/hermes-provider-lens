@@ -7,6 +7,6 @@
   "type": "module",
   "scripts": {
     "check": "node --check desktop/plugin.js",
-    "test": "node --no-warnings --experimental-vm-modules --test tests/"
+    "test": "node --no-warnings --experimental-vm-modules --test tests/*.test.mjs"
   }
 }
