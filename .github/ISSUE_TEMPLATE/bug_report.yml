@@ -1,0 +1,28 @@
+name: Bug report
+description: The chip, tooltip, popover or an alert shows something wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What the chip/tooltip/popup showed, and what you expected.
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider ID
+      description: Shown in the chip's hover tooltip, e.g. openai-codex.
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Hermes version (hermes --version) and Provider Lens version.
+    validations:
+      required: true
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Optional. Please crop out chat content.

@@ -23,6 +23,10 @@ chat, and tells you when Hermes falls back to another one.
 Hover the chip for details: provider ID, whether the route is confirmed, and a
 queued change for the next turn. Click it for the settings popover.
 
+<p align="center">
+  <img src="docs/tooltip.png" alt="Hover tooltip: Selected route: Claude (sub) · claude-subscription-directsdk-experimental, Runtime not confirmed" width="560">
+</p>
+
 The label names the **payer**, not the model vendor, and says how it is paid
 when the provider ID settles it:
 
@@ -115,6 +119,11 @@ The tests run without a display or model calls. To try local changes, copy
 `desktop/plugin.js` to `~/.hermes/desktop-plugins/provider-lens/plugin.js`.
 Desktop hot-reloads it.
 
+## Contributing
+
+Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Security problems: see [SECURITY.md](SECURITY.md).
+
 ## License
 
-MIT
+[MIT](LICENSE) © Christopher De Oliveira Eberhard
