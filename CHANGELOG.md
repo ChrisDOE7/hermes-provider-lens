@@ -7,6 +7,11 @@
 - Fallback popups also format Hermes 0.23's wording
   (`… via <provider> unavailable (…)`) as a route, reason and retry hint
   instead of raw text.
+- Fix: the chip no longer flashes `Provider unknown` and loses the turn's
+  confirmed provider while an agent works. Desktop re-creates the focused
+  owner object with the same content on every session-list refresh (about
+  every 10 s); the plugin now resets only when the chat, owner or connection
+  state really changes.
 
 ## 0.1.0
 

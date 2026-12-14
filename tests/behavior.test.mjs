@@ -538,6 +538,36 @@ test('switching focus clears the route immediately and fences the old reply', as
   h.dispose()
 })
 
+test('a session-list refresh that re-creates the same owner object keeps the confirmed provider', async () => {
+  const h = await boot()
+  h.emit('message.start', {}, turn())
+  h.emit('session.usage', { provider: 'xai-oauth' }, turn(2, 21))
+  await settle()
+  assert.equal(shown(h).trim(), 'xAI (sub)')
+  const reads = h.calls.length
+  // Desktop recomputes the owner about every 10 s mid-turn: same content, new object.
+  for (let i = 0; i < 5; i++) h.state.focusedSessionOwner.set({ connectionId: 'c1', profile: 'default' })
+  h.state.gateway.set('open')
+  await settle()
+  assert.equal(shown(h).trim(), 'xAI (sub)')
+  assert.doesNotMatch(shown(h), /Provider unknown/)
+  assert.equal(h.calls.length, reads, 'no re-read for an unchanged owner')
+  // The turn is still tracked: its usage keeps confirming the provider.
+  h.emit('session.usage', { provider: 'xai-oauth' }, turn(2, 22))
+  await settle()
+  assert.equal(shown(h).trim(), 'xAI (sub)')
+  h.dispose()
+})
+
+test('a real owner change still resets the chip', async () => {
+  const h = await boot()
+  h.emit('session.info', RUNTIME('nous'))
+  await settle()
+  h.state.focusedSessionOwner.set({ connectionId: 'c1', profile: 'other' })
+  assert.match(shown(h), /Provider unknown/)
+  h.dispose()
+})
+
 test('a disconnect shows unknown rather than a stale provider', async () => {
   const h = await boot()
   h.emit('session.info', RUNTIME('nous'))

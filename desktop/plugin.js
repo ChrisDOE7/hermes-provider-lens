@@ -476,8 +476,25 @@ export default {
       publish({ highlight: false })
       snapshot()
     }
+    // The app recomputes focusedSessionOwner whenever its session list
+    // refreshes (about every 10 s during a turn) and hands out a new object
+    // with the same content each time. Reset only when the chat, its owner or
+    // the socket state really changed, or every refresh blanks the chip and
+    // drops the turn's confirmed provider.
+    const focusKey = () => {
+      const o = host.state.focusedSessionOwner?.get()
+      return JSON.stringify([o?.connectionId ?? null, o?.profile ?? null,
+        host.state.focusedSessionId?.get() ?? null, host.state.gateway?.get() ?? null])
+    }
+    let lastFocus = null
+    const resetOnFocusChange = () => {
+      const key = focusKey()
+      if (key === lastFocus) return
+      lastFocus = key
+      reset()
+    }
     const off = ['focusedSessionId', 'focusedSessionOwner', 'gateway']
-      .map(key => host.state[key]?.listen?.(reset)).filter(Boolean)
+      .map(key => host.state[key]?.listen?.(resetOnFocusChange)).filter(Boolean)
     ctx.onDispose(() => {
       disposed = true
       generation++
@@ -611,6 +628,6 @@ export default {
         toggleLabel: 'Provider Lens'
       }
     })
-    reset()
+    resetOnFocusChange()
   }
 }
