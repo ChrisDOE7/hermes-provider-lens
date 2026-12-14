@@ -1,5 +1,7 @@
 # Provider Lens
 
+<p align="center"><img src="docs/cover.png" alt="Provider Lens" width="800"></p>
+
 **Which provider is actually answering this chat?** Provider Lens adds one chip
 to the Hermes Desktop status bar that names the provider serving the focused
 chat, and tells you when Hermes falls back to another one.

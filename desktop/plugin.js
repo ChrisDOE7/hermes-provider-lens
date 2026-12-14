@@ -297,6 +297,7 @@ function clearHighlight() {
 export default {
   id: 'provider-lens',
   name: 'Provider Lens',
+  description: 'Status-bar chip naming the provider that serves the focused chat, with fallback alerts.',
   register(ctx) {
     storage = ctx.storage || null
     const saved = (storage?.get?.('settings', {}) || {})
