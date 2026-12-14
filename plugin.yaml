@@ -1,6 +1,6 @@
 name: provider-lens
-version: "0.1.0"
-requires_hermes: ">=1.0.3"
+version: "0.1.1"
+requires_hermes: ">=0.23.0"
 description: >-
   Status-bar chip for Hermes Desktop that names the provider serving the
   focused chat, and flags a reported fallback with an amber highlight and an

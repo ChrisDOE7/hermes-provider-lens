@@ -70,7 +70,7 @@ hermes plugins install ChrisDOE7/hermes-provider-lens
 ```
 
 Then turn it on in **Capabilities → Plugins** (Desktop plugins install switched
-off). Requires Hermes 1.0.3 or newer.
+off). Requires Hermes 0.23.0 or newer (tested on 0.23.0 and 1.0.3).
 
 ## How it decides
 

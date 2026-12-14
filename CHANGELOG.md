@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1
+
+- Runs on Hermes 0.23.0 and newer (`requires_hermes: ">=0.23.0"`, was
+  `>=1.0.3`); tested on 0.23.0 (macOS) and 1.0.3 (Linux).
+- Fallback popups also format Hermes 0.23's wording
+  (`… via <provider> unavailable (…)`) as a route, reason and retry hint
+  instead of raw text.
+
 ## 0.1.0
 
 First public release.

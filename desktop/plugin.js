@@ -55,7 +55,7 @@ function label(raw, names) {
 function fallbackCopy(raw, names) {
   const text = typeof raw === 'string' ? raw.trim().slice(0, 1000) : ''
   const accentColor = 'var(--ui-status-warning)'
-  const match = /^(?:⚠\uFE0F?\s*)?Model fallback: (\S+) via (\S+) could not respond \((.+)\); using (\S+) via (\S+)\.(?: Primary retry eligible in ~(\d+) s; recovery is not guaranteed\.)?$/s.exec(text)
+  const match = /^(?:⚠\uFE0F?\s*)?Model fallback: (\S+) via (\S+) (?:could not respond|unavailable) \((.+)\); using (\S+) via (\S+)\.(?: Primary retry eligible in ~(\d+) s; recovery is not guaranteed\.)?$/s.exec(text)
   if (!match) {
     const setup = /^(?:⚠\uFE0F?\s*)?Provider fallback: ([^/\s]+)\/(\S+) unavailable; using ([^/\s]+)\/(\S+) for this response\.$/.exec(text)
     if (setup) {

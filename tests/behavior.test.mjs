@@ -331,6 +331,15 @@ test('reported fallback separates the route, quota error and retry timing for di
   h.dispose()
 })
 
+test('the older "unavailable" fallback wording (Hermes 0.23) gets the same route display', async () => {
+  const h = await boot()
+  h.emit('status.update', { kind: 'fallback', text: '⚠️ Model fallback: grok-4.7 via xai-oauth unavailable (rate limited); using deepseek/deepseek-v4.1-flash-1017 via nous. Primary retry eligible in ~30 s; recovery is not guaranteed.' })
+  assert.equal(h.notices[0].title, '[xAI (sub)] grok-4.7 → [Nous] deepseek/deepseek-v4.1-flash-1017')
+  assert.equal(h.notices[0].message, 'Fallback · rate limited')
+  assert.equal(h.notices[0].meta, 'Primary retry eligible in ~30 s · recovery not guaranteed')
+  h.dispose()
+})
+
 test('fallback without retry timing says it was not reported', async () => {
   const h = await boot()
   h.emit('status.update', { kind: 'fallback', text: 'Model fallback: model-a via xai-oauth could not respond (provider overloaded); using model-b via nous.' })
