@@ -11,6 +11,11 @@
   frame. The chip label below the name is plain muted text instead of a
   badge, and turns amber with `· fallback` during a fallback highlight.
 - New setting *Display → Provider logos* (on by default).
+- New setting *Display → Chip*: Icon / Icon + name. Icon only applies where a
+  logo names the provider; other providers keep their name.
+- The Claude Code subscription provider is labelled `Claude Code (sub)`
+  (was `Claude (sub)`), matching Hermes' own name for it, "Claude Code
+  (subscription)". Its provider ID is unchanged.
 - Logos from Lobe Icons (MIT); see `THIRD_PARTY_NOTICES.md`.
 
 ## 0.1.1

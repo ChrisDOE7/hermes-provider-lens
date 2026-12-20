@@ -679,6 +679,42 @@ test('the fallback highlight still tints the chip, logo included', async () => {
   h.dispose()
 })
 
+test('chip style: icon only shows just the logo; the name stays where no logo names the provider', async () => {
+  const h = await boot()
+  h.emit('session.info', RUNTIME('openai-codex'))
+  await settle()
+  assert.equal(segments(h, 'Chip style').props.value, 'full')
+  assert.deepEqual([...segments(h, 'Chip style').props.options].map(o => o.label), ['Icon', 'Icon + name'])
+  segments(h, 'Chip style').props.onChange('icon')
+  assert.equal(h.values.get('settings').chip, 'icon')
+  assert.equal(shown(h).trim(), '')
+  assert.equal(logoOf(tree(h)), 'openai')
+  assert.equal(tree(h).props['aria-label'], 'Provider: ChatGPT (sub)')
+  // No logo for this provider: the name stays.
+  h.emit('session.info', { ...RUNTIME('together'), revision: 8 })
+  await settle()
+  assert.equal(shown(h).trim(), 'Unknown provider: together')
+  // Logos off: the style control is disabled and the chip shows the name.
+  control(h, 'Provider logos').props.onCheckedChange(false)
+  assert.equal(segments(h, 'Chip style').props.disabled, true)
+  h.emit('session.info', { ...RUNTIME('openai-codex'), revision: 9 })
+  await settle()
+  assert.equal(shown(h).trim(), 'ChatGPT (sub)')
+  h.dispose()
+})
+
+test('a saved icon-only chip style is read back on load', async () => {
+  const h = harness()
+  h.values.set('settings', { chip: 'icon' })
+  ;(await load(h)).register(h.ctx)
+  await settle()
+  h.emit('session.info', RUNTIME('nous'))
+  await settle()
+  assert.equal(shown(h).trim(), '')
+  assert.equal(logoOf(tree(h)), 'nousresearch')
+  h.dispose()
+})
+
 test('a disconnect shows unknown rather than a stale provider', async () => {
   const h = await boot()
   h.emit('session.info', RUNTIME('nous'))
@@ -723,7 +759,7 @@ test('conflicting runtime claims at one revision fail closed', async () => {
 
 test('provider labels name known payers and refuse to guess the rest', async () => {
   const cases = [
-    ['claude-subscription-directsdk-experimental', 'Claude \\(sub\\)'],
+    ['claude-subscription-directsdk-experimental', '^Claude Code \\(sub\\)$'],
     ['anthropic', 'Claude \\(auth unknown\\)'],
     ['openai-codex', 'ChatGPT \\(sub\\)'],
     ['openai-api', 'OpenAI \\(API\\)'],

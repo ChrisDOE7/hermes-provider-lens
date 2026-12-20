@@ -11,7 +11,7 @@ const UNKNOWN = 'Provider unknown'
 // unknown; a vendor is never inferred from the model name.
 const LABELS = {
   // Subscription logins: the ID itself says the plan pays.
-  'claude-subscription-directsdk-experimental': 'Claude (sub)',
+  'claude-subscription-directsdk-experimental': 'Claude Code (sub)',
   'openai-codex': 'ChatGPT (sub)',
   'xai-oauth': 'xAI (sub)',
   'alibaba-coding-plan': 'Qwen (sub)',
@@ -149,7 +149,7 @@ const LOGO_COLOR = {
  * menuContent), so its label, its tooltip and its popover read one live state. */
 const emptyState = () => ({ observed: null, committed: null, selected: null, next: null, queued: false, highlight: false, names: {} })
 const $state = atom(emptyState())
-const $settings = atom({ logos: true, highlight: true, duration: 60000, popup: 'dismiss', system: false })
+const $settings = atom({ logos: true, chip: 'full', highlight: true, duration: 60000, popup: 'dismiss', system: false })
 
 const routingIcon = size => jsxs('svg', {
   'aria-hidden': true, width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
@@ -202,15 +202,19 @@ function providerIcon(raw, logos, size = 14) {
 function ChipDetail() {
   const data = useValue($state)
   const options = useValue($settings)
-  const shown = label(data.observed || data.committed, data.names)
+  const raw = data.observed || data.committed
+  const shown = label(raw, data.names)
   const color = data.highlight && options.highlight ? 'var(--ui-status-warning)'
     : data.observed ? undefined : 'var(--ui-text-tertiary)'
+  // Icon only when a logo names the provider; otherwise the text stays, so
+  // the chip never shrinks to an icon that says nothing.
+  const iconOnly = options.chip === 'icon' && Boolean(logoKey(raw, options.logos))
   return jsxs('span', {
     'aria-label': data.observed ? `Provider: ${shown}`
       : data.committed ? `Selected provider: ${shown}. Runtime not confirmed.` : UNKNOWN,
     className: 'inline-flex min-w-0 items-center gap-1',
     style: color ? { color } : undefined,
-    children: [providerIcon(data.observed || data.committed, options.logos), jsx('span', { className: 'truncate', children: shown })]
+    children: [providerIcon(raw, options.logos), !iconOnly && jsx('span', { className: 'truncate', children: shown })]
   })
 }
 
@@ -240,6 +244,7 @@ const EYEBROW = {
 }
 const DURATIONS = [['30000', '30 s'], ['60000', '1 min'], ['300000', '5 min']]
 const POPUPS = [['off', 'Off'], ['temporary', '5 s'], ['dismiss', 'Until dismissed']]
+const CHIP_STYLES = [['icon', 'Icon'], ['full', 'Icon + name']]
 
 function shortLabel(raw) {
   if (!validId(raw)) return null
@@ -358,6 +363,13 @@ function Panel() {
         jsx(Setting, {
           title: 'Provider logos', tip: 'Monochrome marks; other providers keep the routing icon',
           children: jsx(Toggle, { name: 'Provider logos', checked: options.logos, change: on => update({ logos: on }) })
+        }),
+        jsx(Setting, {
+          title: 'Chip', dim: !options.logos, tip: 'Icon only needs a provider logo; other providers keep their name',
+          children: jsx(Segments, {
+            name: 'Chip style', value: options.chip, choices: CHIP_STYLES, fit: true,
+            disabled: !options.logos, change: v => update({ chip: v })
+          })
         })
       ] }),
       jsxs('div', { children: [
@@ -405,6 +417,7 @@ export default {
     const saved = (storage?.get?.('settings', {}) || {})
     $settings.set({
       logos: typeof saved.logos === 'boolean' ? saved.logos : true,
+      chip: saved.chip === 'icon' ? 'icon' : 'full',
       highlight: typeof saved.highlight === 'boolean' ? saved.highlight : true,
       duration: [30000, 60000, 300000].includes(saved.duration) ? saved.duration : 60000,
       popup: ['off', 'temporary', 'dismiss'].includes(saved.popup) ? saved.popup : 'dismiss',

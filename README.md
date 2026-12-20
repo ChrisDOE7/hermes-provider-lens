@@ -17,9 +17,9 @@ chat, and tells you when Hermes falls back to another one.
 
 | Chip | Meaning |
 |---|---|
-| `Claude (sub)` (normal colour) | Provider confirmed by the running agent in this chat. |
-| `Claude (sub)` (muted) | The selected route. Nothing has confirmed it at runtime yet. |
-| `Claude (sub)` (amber) | Hermes reported a fallback in this chat. Stays amber for the duration you set. |
+| `Claude Code (sub)` (normal colour) | Provider confirmed by the running agent in this chat. |
+| `Claude Code (sub)` (muted) | The selected route. Nothing has confirmed it at runtime yet. |
+| `Claude Code (sub)` (amber) | Hermes reported a fallback in this chat. Stays amber for the duration you set. |
 | `Provider unknown` | No focused chat, gateway disconnected, ambiguous route, or the last confirmation expired. |
 
 Hover the chip for details: provider ID, whether the route is confirmed, and a
@@ -34,7 +34,7 @@ when the provider ID settles it:
 
 | Suffix | Provider IDs |
 |---|---|
-| `(sub)` subscription login | `claude-subscription-directsdk-experimental` (Claude), `openai-codex` (ChatGPT), `xai-oauth` (xAI, SuperGrok / Premium+), `alibaba-coding-plan` (Qwen), `copilot` |
+| `(sub)` subscription login | `claude-subscription-directsdk-experimental` (Claude Code), `openai-codex` (ChatGPT), `xai-oauth` (xAI, SuperGrok / Premium+), `alibaba-coding-plan` (Qwen), `copilot` |
 | `(API)` API key | `openai-api` (OpenAI), `xai`, `openrouter`, `deepseek`, `alibaba` (Qwen), `minimax`, `minimax-cn` |
 | none | IDs that serve both kinds of login: `nous`, `zai`, `kimi-coding`, `qwen-oauth`, `minimax-oauth`, `gemini` |
 
@@ -56,7 +56,9 @@ Click the chip:
 
 - **Selected route**: the provider picked for this chat, with its chip label.
 - **Next turn →**: a pick that takes effect from the next turn.
-- **Display**: *Provider logos* (on by default; off shows the routing icon for every provider).
+- **Display**
+  - *Provider logos* (on by default; off shows the routing icon for every provider)
+  - *Chip*: Icon / Icon + name (default). Icon only applies where a logo names the provider; other providers keep their name. The name is always in the tooltip.
 - **When a fallback happens**
   - *Highlight chip* (on by default) and *Highlight for* 30 s / 1 min / 5 min
   - *Popup* (in-app): Off / 5 s / Until dismissed (default)
