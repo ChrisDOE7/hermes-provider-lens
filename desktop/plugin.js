@@ -3,7 +3,7 @@
 // Provider logos: Lobe Icons (https://github.com/lobehub/lobe-icons,
 // c71762f8), MIT, Copyright (c) 2023 LobeHub. The marks are trademarks of
 // their owners and are shown only to name the provider.
-import { STATUSBAR_AREAS, host, atom, useValue, SegmentedControl, Switch, Tip } from '@hermes/plugin-sdk'
+import { STATUSBAR_AREAS, host, atom, useValue, Switch, Tip } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 const UNKNOWN = 'Provider unknown'
@@ -251,6 +251,9 @@ const EYEBROW = {
   fontSize: '0.6875rem', fontWeight: 600, letterSpacing: '0.05em',
   textTransform: 'uppercase', color: 'var(--ui-text-tertiary)'
 }
+// Group headings: the eyebrow with a faint accent tint, so they read as
+// headings at a glance without competing with the values.
+const SECTION = { ...EYEBROW, marginBottom: '0.125rem', color: 'color-mix(in srgb, var(--ui-accent) 40%, var(--ui-text-secondary))' }
 const DURATIONS = [['30000', '30 s'], ['60000', '1 min'], ['300000', '5 min']]
 const POPUPS = [['off', 'Off'], ['temporary', '5 s'], ['dismiss', 'Until dismissed']]
 const CHIP_STYLES = [['icon', 'Icon'], ['full', 'Icon + name']]
@@ -326,26 +329,33 @@ function Setting({ title, tip, dim, children }) {
     children: title
   })
   return jsxs('div', {
-    style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', minHeight: '2rem', padding: '0.3rem 0' },
+    style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', minHeight: '1.625rem', padding: '0.125rem 0' },
     children: [tip ? jsx(Tip, { label: tip, side: 'left', children: text }) : text, children]
   })
 }
 
-function Segments({ name, value, choices, change, disabled, fit }) {
+// A row of choices without a track: only the selected one gets a soft fill.
+// Plain buttons with the app's own classes, each as wide as its label.
+function Segments({ name, value, choices, change, disabled }) {
   return jsx('div', {
     role: 'group', 'aria-label': name, 'aria-disabled': disabled || undefined,
-    children: jsx(SegmentedControl, {
-      // Content sizing: each option is as wide as its label, so "Until
-      // dismissed" stays on one line and the group fits beside its row label.
-      sizing: fit ? 'content' : 'equal', disabled: Boolean(disabled), value,
-      options: choices.map(([id, text]) => ({ id, label: text })),
-      onChange: id => { if (!disabled) change(id) }
+    style: { display: 'inline-flex', gap: '0.125rem', flex: '0 0 auto' },
+    children: choices.map(([id, text]) => {
+      const active = id === value
+      return jsx('button', {
+        type: 'button', 'aria-pressed': active, disabled: Boolean(disabled), 'data-choice': id,
+        className: 'font-medium transition-colors disabled:cursor-default disabled:opacity-50 '
+          + (active ? 'bg-(--ui-bg-tertiary) text-foreground' : 'text-muted-foreground hover:text-foreground'),
+        style: { fontSize: '0.6875rem', lineHeight: 1.4, padding: '0.125rem 0.5rem', borderRadius: '0.25rem', whiteSpace: 'nowrap' },
+        onClick: () => { if (!disabled && !active) change(id) },
+        children: text
+      }, id)
     })
   })
 }
 
 function Toggle({ name, checked, change }) {
-  return jsx(Switch, { 'aria-label': name, checked, onCheckedChange: on => change(on === true) })
+  return jsx(Switch, { size: 'xs', 'aria-label': name, checked, onCheckedChange: on => change(on === true) })
 }
 
 function Panel() {
@@ -362,13 +372,13 @@ function Panel() {
   }
   const alert = data.highlight && options.highlight
   return jsxs('div', {
-    style: { display: 'grid', gap: '0.75rem', padding: '0.875rem', fontSize: '0.8125rem' },
+    style: { display: 'grid', gap: '0.625rem', padding: '0.875rem', fontSize: '0.8125rem' },
     children: [
       jsx(RouteCard, { data, alert, logos: options.logos }),
       jsx(NextTurn, { data }),
       jsx('div', { style: { height: 1, background: 'var(--ui-stroke-secondary)', margin: '0 -0.875rem' } }),
       jsxs('div', { children: [
-        jsx('div', { style: { ...EYEBROW, marginBottom: '0.25rem' }, children: 'Display' }),
+        jsx('div', { style: SECTION, children: 'Display' }),
         jsx(Setting, {
           title: 'Provider logos', tip: 'Monochrome marks; other providers keep the routing icon',
           children: jsx(Toggle, { name: 'Provider logos', checked: options.logos, change: on => update({ logos: on }) })
@@ -376,13 +386,13 @@ function Panel() {
         jsx(Setting, {
           title: 'Chip', dim: !options.logos, tip: 'Icon only needs a provider logo; other providers keep their name',
           children: jsx(Segments, {
-            name: 'Chip style', value: options.chip, choices: CHIP_STYLES, fit: true,
+            name: 'Chip style', value: options.chip, choices: CHIP_STYLES,
             disabled: !options.logos, change: v => update({ chip: v })
           })
         })
       ] }),
       jsxs('div', { children: [
-        jsx('div', { style: { ...EYEBROW, marginBottom: '0.25rem' }, children: 'When a fallback happens' }),
+        jsx('div', { style: SECTION, children: 'When a fallback happens' }),
         jsx(Setting, {
           title: 'Highlight chip', tip: 'Tint the status-bar chip amber',
           children: jsx(Toggle, { name: 'Fallback highlight', checked: options.highlight, change: on => update({ highlight: on }) })
@@ -397,7 +407,7 @@ function Panel() {
         jsx(Setting, {
           title: 'Popup', tip: 'In-app notice inside Hermes',
           children: jsx(Segments, {
-            name: 'Fallback popup', value: options.popup, choices: POPUPS, fit: true,
+            name: 'Fallback popup', value: options.popup, choices: POPUPS,
             change: v => update({ popup: v })
           })
         }),

@@ -16,6 +16,9 @@
 - The Claude Code subscription provider is labelled `Claude Code (sub)`
   (was `Claude (sub)`), matching Hermes' own name for it, "Claude Code
   (subscription)". Its provider ID is unchanged.
+- Compact settings: choices without a track (only the selected option is
+  filled), smaller switches, tighter rows, and group headings with a faint
+  accent tint. The popover is about a fifth shorter.
 - The chip's tooltip names the provider by Hermes' full name instead of its
   technical ID; the ID shows on hover over the name in the popover.
 - Logos from Lobe Icons (MIT); see `THIRD_PARTY_NOTICES.md`.

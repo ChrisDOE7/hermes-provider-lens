@@ -62,7 +62,7 @@ function harness({ provider = 'nous', model = 'deepseek/deepseek-v4.1-flash-1017
     host, atom, useValue: a => a.get(),
     STATUSBAR_AREAS: { right: 'statusBar.right' },
     Popover: 'Popover', PopoverTrigger: 'PopoverTrigger', PopoverContent: 'PopoverContent',
-    Tip: 'Tip', SegmentedControl: 'SegmentedControl', Switch: 'Switch'
+    Tip: 'Tip', Switch: 'Switch'
   }
   const jsx = (type, props) => ({ type, props: props || {} })
   let now = 0
@@ -144,7 +144,18 @@ const shown = h => text(tree(h))
 const details = h => text(panel(h))
 const control = (h, label) => nodes(panel(h)).find(n => n.props?.['aria-label'] === label)
 // A segmented setting is a labelled group wrapping the app's SegmentedControl.
-const segments = (h, label) => nodes(control(h, label)).find(n => n.type === 'SegmentedControl')
+const segments = (h, label) => {
+  const group = control(h, label)
+  if (!group) return undefined
+  const buttons = nodes(group).filter(n => n.type === 'button')
+  const pressed = buttons.find(b => b.props['aria-pressed'])
+  return { group, buttons, props: {
+    options: buttons.map(b => ({ id: b.props['data-choice'], label: text(b) })),
+    value: pressed?.props['data-choice'],
+    disabled: buttons.every(b => b.props.disabled),
+    onChange: id => buttons.find(b => b.props['data-choice'] === id).props.onClick()
+  } }
+}
 const RUNTIME = provider => ({ provider, lazy: false, desktop_protocol: 'hermes-gateway-v1', running: false, revision: 7, model: 'same-model' })
 
 test('registers a data status-bar item on the right with the Routing icon', async () => {
@@ -516,15 +527,13 @@ test('the picker name is matched by provider ID, never by model or a different c
   h.dispose()
 })
 
-test('choices use the app SegmentedControl and switches, not native form controls', async () => {
+test('choices are trackless button groups and switches, not native form controls', async () => {
   const h = await boot()
   assert.deepEqual([...segments(h, 'Highlight duration').props.options].map(o => o.id).slice(), ['30000', '60000', '300000'])
   assert.equal(segments(h, 'Highlight duration').props.value, '60000')
   assert.deepEqual([...segments(h, 'Fallback popup').props.options].map(o => o.id).slice(), ['off', 'temporary', 'dismiss'])
   // Labels such as "Until dismissed" stay on one line.
-  assert.equal(segments(h, 'Fallback popup').props.sizing, 'content')
   assert.deepEqual([...segments(h, 'Fallback popup').props.options].map(o => o.label), ['Off', '5 s', 'Until dismissed'])
-  assert.equal(segments(h, 'Highlight duration').props.sizing, 'equal')
   assert.equal(control(h, 'Fallback highlight').type, 'Switch')
   assert.equal(control(h, 'System notifications').type, 'Switch')
   assert.ok(!nodes(panel(h)).some(n => ['select', 'input', 'option'].includes(n.type)))
@@ -730,6 +739,27 @@ test('the tooltip names the provider by Hermes full name, never by its technical
   h.emit('session.info', { ...RUNTIME('deepseek'), revision: 8 })
   await settle()
   assert.match(tipText(h), /^Provider: DeepSeek \(API\) Confirmed by the running agent\./)
+  h.dispose()
+})
+
+test('compact settings: only the chosen option is filled, small switches, accented group headings', async () => {
+  const h = await boot()
+  for (const name of ['Chip style', 'Highlight duration', 'Fallback popup']) {
+    const { group, buttons } = segments(h, name)
+    assert.equal(group.props.style.background, undefined, `${name}: no track`)
+    const filled = buttons.filter(b => /bg-\(--ui-bg-tertiary\)/.test(b.props.className))
+    assert.equal(filled.length, 1, `${name}: one filled option`)
+    assert.equal(filled[0].props['aria-pressed'], true)
+  }
+  for (const name of ['Provider logos', 'Fallback highlight', 'System notifications']) {
+    assert.equal(control(h, name).props.size, 'xs')
+  }
+  const headings = nodes(panel(h)).filter(n => n.type === 'div' && ['Display', 'When a fallback happens'].includes(n.props.children))
+  assert.equal(headings.length, 2)
+  for (const hd of headings) assert.match(hd.props.style.color, /--ui-accent/)
+  // Choosing the active option again is a no-op.
+  segments(h, 'Fallback popup').props.onChange('dismiss')
+  assert.equal(h.values.get('settings'), undefined)
   h.dispose()
 })
 
