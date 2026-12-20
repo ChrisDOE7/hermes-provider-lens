@@ -23,8 +23,8 @@
   "Provider unknown" keep the routing icon.
 - The popover's route card shows the logo in its brand colours (marks that
   are black and white in the original use the text colour), with no tinted
-  frame. The chip label below the name is plain muted text instead of a
-  badge, and turns amber with `· fallback` during a fallback highlight.
+  frame. The provider is named once (Hermes' full name); the chip label
+  badge below it is gone.
 - New setting *Display → Provider logos* (on by default).
 - New setting *Display → Chip*: Icon / Icon + name. Icon only applies where a
   logo names the provider; other providers keep their name.

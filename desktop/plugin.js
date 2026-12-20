@@ -308,11 +308,10 @@ function shortLabel(raw) {
   return Object.prototype.hasOwnProperty.call(LABELS, key) ? LABELS[key] : null
 }
 
-function RouteCard({ data, alert, logos }) {
+function RouteCard({ data, logos }) {
   const { selected } = data
   const slug = selected?.provider || null
   const name = selected?.name || slug || 'Not available'
-  const chip = shortLabel(slug)
   return jsxs('div', {
     style: { display: 'grid', gap: '0.5rem' },
     children: [
@@ -336,11 +335,6 @@ function RouteCard({ data, alert, logos }) {
                   fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.3, overflowWrap: 'anywhere'
                 },
                 children: name
-              }),
-              chip && jsx('div', {
-                'data-chip-label': true,
-                style: { marginTop: '0.125rem', fontSize: '0.75rem', lineHeight: 1.3, color: alert ? WARNING : 'var(--ui-text-tertiary)' },
-                children: alert ? `${chip} · fallback` : chip
               }),
               jsx(Quota, { windows: slug ? quotaWindows(data.usage?.[slug]) : [] })
             ]
@@ -478,11 +472,10 @@ function Panel() {
       $state.set({ ...$state.get(), highlight: false })
     }
   }
-  const alert = data.highlight && options.highlight
   return jsxs('div', {
     style: { display: 'grid', gap: '0.625rem', padding: '0.875rem', fontSize: '0.8125rem' },
     children: [
-      jsx(RouteCard, { data, alert, logos: options.logos }),
+      jsx(RouteCard, { data, logos: options.logos }),
       jsx(NextTurn, { data }),
       jsx('div', { style: { height: 1, background: 'var(--ui-stroke-secondary)', margin: '0 -0.875rem' } }),
       jsxs('div', { children: [

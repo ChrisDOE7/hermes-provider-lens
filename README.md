@@ -56,7 +56,7 @@ generic routing icon. Logos come from [Lobe Icons](https://github.com/lobehub/lo
 
 Click the chip:
 
-- **Selected route**: the provider picked for this chat, with its chip label.
+- **Selected route**: the provider picked for this chat, by Hermes' full name.
   For subscriptions, **Remaining** shows the 5-hour and weekly windows as two
   small bars (percent left; reset time on hover), from Hermes' own usage cache.
   API keys show no bars: Hermes reports no balance for them.

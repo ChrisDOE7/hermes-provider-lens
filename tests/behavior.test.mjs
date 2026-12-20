@@ -427,7 +427,7 @@ test('highlight respects the configured duration and can be switched off', async
   assert.equal(h.clock.size, 0)
 })
 
-test('route card: eyebrow, catalog name (slug on hover), chip label as plain text, never the model', async () => {
+test('route card: eyebrow and catalog name once (slug on hover), never the model', async () => {
   const h = await boot()
   const rows = nodes(panel(h))
   const name = rows.find(n => n.type === 'div' && n.props.children === 'Nous Portal')
@@ -435,9 +435,8 @@ test('route card: eyebrow, catalog name (slug on hover), chip label as plain tex
   assert.equal(name.props.title, 'nous')
   assert.equal(name.props.style.color, 'var(--ui-text-primary)')
   assert.ok(rows.some(n => n.type === 'div' && n.props.children === 'Selected route'))
-  const chip = rows.find(n => n.props?.['data-chip-label'])
-  assert.equal(text(chip), 'Nous')
-  assert.equal(chip.props.style.color, 'var(--ui-text-tertiary)')
+  // The card names the provider once: no second chip-label line.
+  assert.ok(!rows.some(n => n.props?.['data-chip-label']))
   assert.ok(!rows.some(n => n.type === 'Badge'), 'no badge chip')
   assert.doesNotMatch(details(h), /deepseek/)
   h.dispose()
@@ -466,15 +465,6 @@ test('route card logo: brand colours where the mark has them, no tinted frame', 
   const openai = nodes(await icon('openai-codex'))
   assert.equal(openai.find(n => n.type === 'svg').props.fill, 'currentColor')
   assert.equal(openai.find(n => n.type === 'span').props.style.color, 'var(--ui-text-primary)')
-})
-
-test('route card marks a fallback in the label line only', async () => {
-  const h = await boot()
-  h.emit('status.update', { kind: 'fallback', text: 'x' })
-  const chip = nodes(panel(h)).find(n => n.props?.['data-chip-label'])
-  assert.equal(text(chip), 'Nous · fallback')
-  assert.equal(chip.props.style.color, 'var(--ui-status-warning)')
-  h.dispose()
 })
 
 test('the duration control is disabled while the highlight is off', async () => {
