@@ -62,7 +62,7 @@ function harness({ provider = 'nous', model = 'deepseek/deepseek-v4.1-flash-1017
     host, atom, useValue: a => a.get(),
     STATUSBAR_AREAS: { right: 'statusBar.right' },
     Popover: 'Popover', PopoverTrigger: 'PopoverTrigger', PopoverContent: 'PopoverContent',
-    Tip: 'Tip', Badge: 'Badge', SegmentedControl: 'SegmentedControl', Switch: 'Switch'
+    Tip: 'Tip', SegmentedControl: 'SegmentedControl', Switch: 'Switch'
   }
   const jsx = (type, props) => ({ type, props: props || {} })
   let now = 0
@@ -404,7 +404,7 @@ test('highlight respects the configured duration and can be switched off', async
   assert.equal(h.clock.size, 0)
 })
 
-test('route card shows the catalog name (slug on hover) and the chip label, never the model', async () => {
+test('route card: eyebrow, catalog name (slug on hover), chip label as plain text, never the model', async () => {
   const h = await boot()
   const rows = nodes(panel(h))
   const name = rows.find(n => n.type === 'div' && n.props.children === 'Nous Portal')
@@ -412,18 +412,45 @@ test('route card shows the catalog name (slug on hover) and the chip label, neve
   assert.equal(name.props.title, 'nous')
   assert.equal(name.props.style.color, 'var(--ui-text-primary)')
   assert.ok(rows.some(n => n.type === 'div' && n.props.children === 'Selected route'))
-  assert.equal(text(rows.find(n => n.type === 'Badge')), 'Nous')
+  const chip = rows.find(n => n.props?.['data-chip-label'])
+  assert.equal(text(chip), 'Nous')
+  assert.equal(chip.props.style.color, 'var(--ui-text-tertiary)')
+  assert.ok(!rows.some(n => n.type === 'Badge'), 'no badge chip')
   assert.doesNotMatch(details(h), /deepseek/)
   h.dispose()
 })
 
-test('route card tints amber and marks the badge during a fallback highlight', async () => {
+test('route card logo: brand colours where the mark has them, no tinted frame', async () => {
+  const icon = async provider => {
+    const h = await boot({ provider })
+    const box = nodes(panel(h)).find(n => n.props?.['data-route-icon'])
+    h.dispose()
+    return box
+  }
+  const claude = await icon('claude-subscription-directsdk-experimental')
+  assert.equal(claude.props.style.background, undefined)
+  assert.equal(claude.props.style.boxShadow, undefined)
+  const svg = nodes(claude).find(n => n.type === 'svg')
+  assert.equal(svg.props['data-provider-logo'], 'claude')
+  assert.equal(svg.props['data-brand-color'], true)
+  assert.ok(nodes(svg).some(n => n.type === 'path' && n.props.fill === '#D97757'))
+  // Gemini's gradients get plugin-scoped ids that its paths reference.
+  const gemini = nodes(await icon('gemini'))
+  const ids = gemini.filter(n => n.type === 'linearGradient').map(n => n.props.id)
+  assert.ok(ids.length === 3 && ids.every(id => id.startsWith('provider-lens-gemini-')))
+  assert.ok(gemini.filter(n => n.type === 'path' && n.props.fill?.startsWith('url(')).every(n => ids.includes(n.props.fill.slice(5, -1))))
+  // A black-and-white mark uses the text colour.
+  const openai = nodes(await icon('openai-codex'))
+  assert.equal(openai.find(n => n.type === 'svg').props.fill, 'currentColor')
+  assert.equal(openai.find(n => n.type === 'span').props.style.color, 'var(--ui-text-primary)')
+})
+
+test('route card marks a fallback in the label line only', async () => {
   const h = await boot()
   h.emit('status.update', { kind: 'fallback', text: 'x' })
-  const badge = nodes(panel(h)).find(n => n.type === 'Badge')
-  assert.equal(badge.props.variant, 'warn')
-  assert.match(text(badge), /Nous · fallback/)
-  assert.match(JSON.stringify(panel(h)), /--ui-status-warning/)
+  const chip = nodes(panel(h)).find(n => n.props?.['data-chip-label'])
+  assert.equal(text(chip), 'Nous · fallback')
+  assert.equal(chip.props.style.color, 'var(--ui-status-warning)')
   h.dispose()
 })
 
@@ -439,7 +466,7 @@ test('the duration control is disabled while the highlight is off', async () => 
 
 test('provider menu shows status and settings without explanatory paragraphs', async () => {
   const h = await boot()
-  assert.match(details(h), /Selected route Nous Portal/)
+  assert.match(details(h), /Selected route\s+Nous Portal/)
   assert.doesNotMatch(details(h), /Observed runtime:/)
   assert.doesNotMatch(details(h), /Observed runtime comes from verified session events|Temporary shows for 5 seconds/)
   for (const name of ['Fallback highlight', 'Highlight duration', 'Fallback popup', 'System notifications']) {
@@ -455,12 +482,12 @@ test('fallback runtime and its expiration never replace the selected Hermes prov
   h.emit('session.usage', { provider: 'xai-oauth' }, turn(2, 22))
   await settle()
   assert.equal(shown(h).trim(), 'xAI (sub)')
-  assert.match(details(h), /Selected route Nous Portal/)
+  assert.match(details(h), /Selected route\s+Nous Portal/)
   assert.doesNotMatch(details(h), /deepseek\/deepseek-v4\.1-flash-1017/)
   h.clock.advance(120000)
   assert.equal(shown(h).trim(), 'Nous')
   assert.match(tipText(h), /Runtime not confirmed/)
-  assert.match(details(h), /Selected route Nous Portal/)
+  assert.match(details(h), /Selected route\s+Nous Portal/)
   h.dispose()
 })
 
@@ -475,14 +502,14 @@ test('a confirmed Hermes pick updates the provider and ignores an older receipt 
   h.emit('session.updated', { operation: 'model', status: 'deferred', provider: 'nous', model: 'queued', revision: 13 })
   release({ provider: 'nous', model: 'stale', providers: PROVIDERS })
   await settle()
-  assert.match(details(h), /Selected route xAI Grok/)
+  assert.match(details(h), /Selected route\s+xAI Grok/)
   assert.doesNotMatch(details(h), /grok-4\.7/)
   h.dispose()
 })
 
 test('the picker name is matched by provider ID, never by model or a different catalog row', async () => {
   const h = await boot({ provider: 'custom:example', model: 'vendor/exact-model', providers: [{ slug: 'different', name: 'Wrong Provider', models: ['vendor/exact-model'] }] })
-  assert.match(details(h), /Selected route custom:example/)
+  assert.match(details(h), /Selected route\s+custom:example/)
   assert.doesNotMatch(details(h), /Wrong Provider|vendor\/exact-model/)
   h.dispose()
 })
@@ -533,7 +560,7 @@ test('switching focus clears the route immediately and fences the old reply', as
   releaseOld({ provider: 'nous', model: 'm' })
   await settle()
   // No verified runtime event for the new chat: only the committed selection may show.
-  assert.match(details(h), /Selected route xai-oauth/)
+  assert.match(details(h), /Selected route\s+xai-oauth/)
   assert.doesNotMatch(details(h), /Observed runtime: xAI/)
   h.dispose()
 })
@@ -611,7 +638,7 @@ test('no route shows the routing icon, not a logo', async () => {
 
 test('the route card tile shows the selected provider logo', async () => {
   const h = await boot()
-  const tile = nodes(panel(h)).find(n => n.type === 'div' && n.props['aria-hidden'] === true)
+  const tile = nodes(panel(h)).find(n => n.props?.['data-route-icon'])
   assert.equal(logoOf(tile), 'nousresearch')
   h.dispose()
 })
@@ -625,7 +652,7 @@ test('provider logos can be switched off, persist, and are read back on load', a
   control(h, 'Provider logos').props.onCheckedChange(false)
   assert.equal(logoOf(tree(h)), null)
   assert.equal(h.values.get('settings').logos, false)
-  const tile = nodes(panel(h)).find(n => n.type === 'div' && n.props['aria-hidden'] === true)
+  const tile = nodes(panel(h)).find(n => n.props?.['data-route-icon'])
   assert.equal(logoOf(tile), null)
   h.dispose()
   const again = harness()

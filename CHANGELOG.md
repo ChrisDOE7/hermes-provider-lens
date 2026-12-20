@@ -6,6 +6,10 @@
   (monochrome, in the text colour, so themes and the amber fallback highlight
   still apply) for every provider with a payer label. Unknown providers and
   "Provider unknown" keep the routing icon.
+- The popover's route card shows the logo in its brand colours (marks that
+  are black and white in the original use the text colour), with no tinted
+  frame. The chip label below the name is plain muted text instead of a
+  badge, and turns amber with `· fallback` during a fallback highlight.
 - New setting *Display → Provider logos* (on by default).
 - Logos from Lobe Icons (MIT); see `THIRD_PARTY_NOTICES.md`.
 
