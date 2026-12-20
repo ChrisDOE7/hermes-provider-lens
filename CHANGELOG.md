@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- Provider logos: the chip and the route card show the provider's own mark
+  (monochrome, in the text colour, so themes and the amber fallback highlight
+  still apply) for every provider with a payer label. Unknown providers and
+  "Provider unknown" keep the routing icon.
+- New setting *Display → Provider logos* (on by default).
+- Logos from Lobe Icons (MIT); see `THIRD_PARTY_NOTICES.md`.
+
 ## 0.1.1
 
 - Runs on Hermes 0.23.0 and newer (`requires_hermes: ">=0.23.0"`, was

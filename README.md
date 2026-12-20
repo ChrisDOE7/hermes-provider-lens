@@ -44,12 +44,19 @@ other provider shows Hermes' own catalog name for its exact ID (the name in the
 model picker), or `Unknown provider: <id>` if Hermes has none. The provider is
 never guessed from the model name.
 
+Each provider with a label above also gets its logo in front of the name, drawn
+monochrome in the chip's text colour (so it follows your theme and turns amber
+with the fallback highlight). Unknown providers and `Provider unknown` keep the
+generic routing icon. Logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons)
+(MIT) and are trademarks of their owners; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Settings
 
 Click the chip:
 
 - **Selected route**: the provider picked for this chat, with its chip label.
 - **Next turn →**: a pick that takes effect from the next turn.
+- **Display**: *Provider logos* (on by default; off shows the routing icon for every provider).
 - **When a fallback happens**
   - *Highlight chip* (on by default) and *Highlight for* 30 s / 1 min / 5 min
   - *Popup* (in-app): Off / 5 s / Until dismissed (default)
@@ -128,4 +135,5 @@ Security problems: see [SECURITY.md](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE) © Christopher De Oliveira Eberhard
+[MIT](LICENSE) © Christopher De Oliveira Eberhard. Provider logos: Lobe Icons
+(MIT), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

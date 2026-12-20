@@ -1,5 +1,5 @@
 name: provider-lens
-version: "0.1.1"
+version: "0.1.2"
 requires_hermes: ">=0.23.0"
 description: >-
   Status-bar chip for Hermes Desktop that names the provider serving the

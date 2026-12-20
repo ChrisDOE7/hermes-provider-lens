@@ -568,6 +568,90 @@ test('a real owner change still resets the chip', async () => {
   h.dispose()
 })
 
+const logoOf = node => nodes(node).find(n => n.type === 'svg')?.props['data-provider-logo'] ?? null
+
+test('the chip shows the provider logo for mapped payers and the routing icon otherwise', async () => {
+  const cases = [
+    ['claude-subscription-directsdk-experimental', 'claude'], ['anthropic', 'claude'],
+    ['openai-codex', 'openai'], ['openai-api', 'openai'], ['xai-oauth', 'xai'], ['xai', 'xai'],
+    ['openrouter', 'openrouter'], ['nous', 'nousresearch'], ['gemini', 'gemini'],
+    ['alibaba-coding-plan', 'qwen'], ['minimax-cn', 'minimax'], ['deepseek', 'deepseek'],
+    ['zai', 'zai'], ['kimi-coding', 'kimi'], ['copilot', 'githubcopilot'],
+    ['together', null]
+  ]
+  for (const [raw, logo] of cases) {
+    const h = await boot()
+    h.emit('session.info', RUNTIME(raw))
+    await settle()
+    assert.equal(logoOf(tree(h)), logo, raw)
+    assert.ok(nodes(tree(h)).some(n => n.type === 'svg'), `${raw}: an icon is always drawn`)
+    h.dispose()
+  }
+})
+
+test('logos are monochrome: currentColor fill and bare paths only', async () => {
+  const h = await boot()
+  h.emit('session.info', RUNTIME('openai-codex'))
+  await settle()
+  const svg = nodes(tree(h)).find(n => n.type === 'svg')
+  assert.equal(svg.props.fill, 'currentColor')
+  for (const path of nodes(svg).filter(n => n.type === 'path')) {
+    assert.deepEqual(Object.keys(path.props).filter(k => k !== 'children'), ['d'])
+  }
+  h.dispose()
+})
+
+test('no route shows the routing icon, not a logo', async () => {
+  const h = await boot()
+  h.state.gateway.set('closed')
+  assert.match(shown(h), /Provider unknown/)
+  assert.equal(logoOf(tree(h)), null)
+  h.dispose()
+})
+
+test('the route card tile shows the selected provider logo', async () => {
+  const h = await boot()
+  const tile = nodes(panel(h)).find(n => n.type === 'div' && n.props['aria-hidden'] === true)
+  assert.equal(logoOf(tile), 'nousresearch')
+  h.dispose()
+})
+
+test('provider logos can be switched off, persist, and are read back on load', async () => {
+  const h = await boot()
+  h.emit('session.info', RUNTIME('openai-codex'))
+  await settle()
+  assert.equal(control(h, 'Provider logos').type, 'Switch')
+  assert.equal(control(h, 'Provider logos').props.checked, true)
+  control(h, 'Provider logos').props.onCheckedChange(false)
+  assert.equal(logoOf(tree(h)), null)
+  assert.equal(h.values.get('settings').logos, false)
+  const tile = nodes(panel(h)).find(n => n.type === 'div' && n.props['aria-hidden'] === true)
+  assert.equal(logoOf(tile), null)
+  h.dispose()
+  const again = harness()
+  again.values.set('settings', { logos: false })
+  ;(await load(again)).register(again.ctx)
+  await settle()
+  again.emit('session.info', RUNTIME('openai-codex'))
+  await settle()
+  assert.equal(logoOf(tree(again)), null)
+  again.dispose()
+})
+
+test('the fallback highlight still tints the chip, logo included', async () => {
+  const h = await boot()
+  h.emit('message.start', {}, turn())
+  h.emit('status.update', { kind: 'fallback', text: 'x' }, turn(2, 21))
+  // Until the fallback provider is confirmed the chip is amber with no logo.
+  assert.equal(tree(h).props.style.color, 'var(--ui-status-warning)')
+  assert.equal(logoOf(tree(h)), null)
+  h.emit('session.usage', { provider: 'xai-oauth' }, turn(2, 22))
+  await settle()
+  assert.equal(tree(h).props.style.color, 'var(--ui-status-warning)')
+  assert.equal(logoOf(tree(h)), 'xai')
+  h.dispose()
+})
+
 test('a disconnect shows unknown rather than a stale provider', async () => {
   const h = await boot()
   h.emit('session.info', RUNTIME('nous'))

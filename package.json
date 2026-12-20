@@ -1,6 +1,6 @@
 {
   "name": "hermes-provider-lens",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Hermes Desktop plugin: which provider serves the focused chat, and fallback alerts.",
   "license": "MIT",
