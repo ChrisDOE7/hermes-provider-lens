@@ -57,6 +57,9 @@ generic routing icon. Logos come from [Lobe Icons](https://github.com/lobehub/lo
 Click the chip:
 
 - **Selected route**: the provider picked for this chat, with its chip label.
+  For subscriptions, **Remaining** shows the 5-hour and weekly windows as two
+  small bars (percent left; reset time on hover), from Hermes' own usage cache.
+  API keys show no bars: Hermes reports no balance for them.
 - **Next turn →**: a pick that takes effect from the next turn.
 - **Display**
   - *Provider logos* (on by default; off shows the routing icon for every provider)
@@ -92,6 +95,8 @@ off). Requires Hermes 0.23.0 or newer (tested on 0.23.0 and 1.0.3).
   running agent, or provider-stamped `session.usage` for the current turn.
   Observations expire after 2 minutes. Two conflicting claims at the same
   revision show `Provider unknown` instead of picking one.
+- **Quota**: the `usage.windows` Hermes attaches to the selected provider's
+  row in `model.options` (account-wide windows only; never a pooled average).
 - **Fallback**: only a `status.update` event of kind `fallback` for this chat.
   Its text is shown as Hermes reported it (route, short reason, retry hint)
   and is never parsed into the provider state.
@@ -114,7 +119,8 @@ Desktop plugin SDK.
 
 - **Reads:** gateway events for the focused chat, plus two read-only gateway
   calls to that chat's own profile: `session.info` (runtime provider) and
-  `model.options` (selected provider and catalog names).
+  `model.options` (selected provider, catalog names and the subscription
+  usage Hermes already caches; re-read after each turn and every 3 minutes).
 - **Writes:** its own settings to Desktop plugin storage.
 - **Notifications:** in-app popups, and OS notifications only if you turn them on.
 - **No** network calls, file access, shell commands, credentials, agent tools,

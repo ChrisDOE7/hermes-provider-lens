@@ -2,6 +2,21 @@
 
 ## 0.1.2
 
+- Remaining quota: the route card shows the subscription's 5-hour and weekly
+  windows as two small bars with the percent left (amber at 15% or less; the
+  reset time on hover). Read from Hermes' own usage cache in the same
+  `model.options` reply the plugin already used, re-read after each turn and
+  every 3 minutes. API keys and multi-account pools show no bars: Hermes
+  reports no balance there.
+- Friendlier popups: "Switched to ChatGPT (sub)" / "Claude Code (sub) reached
+  its usage limit." / "Retry in ~5 min", with models and the raw error under
+  Details. A fallback from a subscription onto an API key adds "Now billed per
+  token".
+- "Back on Claude Code (sub)": one success notice when the primary provider is
+  confirmed again after a fallback (instead of a plain change notice); the
+  tooltip shows "Fallback from … · retry in ~N min" meanwhile. A deliberate
+  model pick ends the watch.
+- A plain provider change reads "Now using X · Switched from Y."
 - Provider logos: the chip and the route card show the provider's own mark
   (monochrome, in the text colour, so themes and the amber fallback highlight
   still apply) for every provider with a payer label. Unknown providers and

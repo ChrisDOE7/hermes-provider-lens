@@ -53,24 +53,60 @@ function label(raw, names) {
   return validId(named) ? named.trim() : `Unknown provider: ${raw.trim()}`
 }
 
+// How a provider is paid, where its ID settles it: a subscription login or a
+// per-token API key. Anything else is unknown and gets no billing claim.
+const PAYMENT = {
+  'claude-subscription-directsdk-experimental': 'sub', 'openai-codex': 'sub', 'xai-oauth': 'sub',
+  'alibaba-coding-plan': 'sub', copilot: 'sub',
+  'openai-api': 'api', xai: 'api', openrouter: 'api', deepseek: 'api', alibaba: 'api', qwen: 'api',
+  minimax: 'api', 'minimax-cn': 'api'
+}
+function payment(raw) {
+  return validId(raw) ? PAYMENT[raw.trim().toLowerCase()] ?? null : null
+}
+
+// A plain-language reason from the gateway's diagnostic; the raw text stays
+// available under Details.
+function reasonPhrase(reason) {
+  const r = reason.toLowerCase()
+  if (/usage limit|quota|exhaust|balance|billing|credit|http 402/.test(r)) return 'reached its usage limit'
+  if (/rate.?limit|too many requests|http 429/.test(r)) return 'is rate-limited'
+  if (/timed? ?out|timeout/.test(r)) return 'timed out'
+  if (/http 40[13]|auth|credential|sign.?in|log.?in|token expired/.test(r)) return 'could not sign in'
+  if (/http 5\d\d|overload|unavailable|server error|capacity/.test(r)) return 'is unavailable right now'
+  return 'could not respond'
+}
+
+function inMinutes(seconds) {
+  const s = Number(seconds)
+  if (!Number.isFinite(s) || s < 0) return null
+  if (s < 90) return `~${Math.max(1, Math.round(s))} s`
+  if (s < 5400) return `~${Math.round(s / 60)} min`
+  return `~${Math.round(s / 3600)} h`
+}
+
 // Translate only the gateway's known diagnostic wording for presentation.
 // This result never enters the provider state machine.
 function fallbackCopy(raw, names) {
   const text = typeof raw === 'string' ? raw.trim().slice(0, 1000) : ''
-  const accentColor = 'var(--ui-status-warning)'
+  const base = { kind: 'warning', icon: 'arrow-swap', accentColor: 'var(--ui-status-warning)' }
+  const billing = (from, to) => payment(to) === 'api' && payment(from) !== 'api' ? ['Now billed per token'] : []
   const match = /^(?:⚠\uFE0F?\s*)?Model fallback: (\S+) via (\S+) (?:could not respond|unavailable) \((.+)\); using (\S+) via (\S+)\.(?: Primary retry eligible in ~(\d+) s; recovery is not guaranteed\.)?$/s.exec(text)
   if (!match) {
     const setup = /^(?:⚠\uFE0F?\s*)?Provider fallback: ([^/\s]+)\/(\S+) unavailable; using ([^/\s]+)\/(\S+) for this response\.$/.exec(text)
     if (setup) {
-      const [, fromProvider, fromModel, toProvider, toModel] = setup
+      const [, from, fromModel, to, toModel] = setup
       return {
-        title: `[${label(fromProvider, names)}] ${fromModel} → [${label(toProvider, names)}] ${toModel}`,
-        message: 'Fallback · Primary provider unavailable', meta: 'Primary retry: not reported', accentColor
+        ...base, from, to, retrySeconds: null,
+        title: `Switched to ${label(to, names)}`,
+        message: `${label(from, names)} is unavailable.`,
+        meta: [...billing(from, to), 'Retry time not reported'].join(' · '),
+        detail: `${fromModel} → ${toModel}`
       }
     }
-    return { title: 'Provider fallback', message: text || 'Hermes reported a fallback for this chat.', accentColor }
+    return { ...base, from: null, to: null, retrySeconds: null, title: 'Provider fallback', message: text || 'Hermes reported a fallback for this chat.' }
   }
-  const [, fromModel, fromProvider, reason, toModel, toProvider, retrySeconds] = match
+  const [, fromModel, from, reason, toModel, to, retrySeconds] = match
   const http = /(?:^|:\s*)HTTP (\d{3}):\s*(\{.*\})$/s.exec(reason)
   let summary = reason
   if (http) {
@@ -80,11 +116,15 @@ function fallbackCopy(raw, names) {
       if (typeof error === 'string' && error.trim()) summary = `${error.trim()} (HTTP ${http[1]})`
     } catch { /* retain the diagnostic as reported */ }
   }
+  summary = summary.replace(/\s+/g, ' ')
+  const retry = retrySeconds === undefined ? null : Number(retrySeconds)
   return {
-    title: `[${label(fromProvider, names)}] ${fromModel} → [${label(toProvider, names)}] ${toModel}`,
-    message: `Fallback · ${summary.replace(/\s+/g, ' ')}`,
-    meta: retrySeconds === undefined ? 'Primary retry: not reported' : `Primary retry eligible in ~${retrySeconds} s · recovery not guaranteed`,
-    accentColor
+    ...base, from, to, retrySeconds: retry,
+    title: `Switched to ${label(to, names)}`,
+    message: `${label(from, names)} ${reasonPhrase(summary)}.`,
+    meta: [...billing(from, to),
+      retry === null ? 'Retry time not reported' : `Retry in ${inMinutes(retry)}`].join(' · ').replace(/ · R/, ' · r'),
+    detail: `${fromModel} → ${toModel}\n${summary}`
   }
 }
 
@@ -147,7 +187,7 @@ const LOGO_COLOR = {
 
 /* Module-scope atoms: the status-bar item is DATA chrome (icon/detail/title/
  * menuContent), so its label, its tooltip and its popover read one live state. */
-const emptyState = () => ({ observed: null, committed: null, selected: null, next: null, queued: false, highlight: false, names: {} })
+const emptyState = () => ({ observed: null, committed: null, selected: null, next: null, queued: false, highlight: false, names: {}, usage: {}, fallback: null })
 const $state = atom(emptyState())
 const $settings = atom({ logos: true, chip: 'full', highlight: true, duration: 60000, popup: 'dismiss', system: false })
 
@@ -239,6 +279,10 @@ function BarTip() {
   if (data.next && data.next !== data.observed) lines.push(`Next turn: ${name(data.next)} (not yet confirmed)`)
   if (data.queued && !data.next) lines.push('Next turn: selection changed (provider not reported)')
   if (data.observed && data.committed && data.committed !== data.observed) lines.push(`Selected route: ${name(data.committed)}`)
+  if (data.fallback?.from) {
+    const left = data.fallback.retryAt ? Math.round((data.fallback.retryAt - Date.now()) / 1000) : null
+    lines.push(`Fallback from ${label(data.fallback.from, data.names)}${left > 0 ? ` · retry in ${inMinutes(left)}` : ''}`)
+  }
   return jsx('div', { children: lines.map(line => jsx('div', { children: line }, line)) })
 }
 
@@ -274,11 +318,12 @@ function RouteCard({ data, alert, logos }) {
     children: [
       jsx('div', { style: EYEBROW, children: 'Selected route' }),
       jsxs('div', {
-        style: { display: 'flex', alignItems: 'center', gap: '0.625rem' },
+        // Top-aligned: the logo sits beside the name, not centred on the quota.
+        style: { display: 'flex', alignItems: 'flex-start', gap: '0.625rem' },
         children: [
           jsx('div', {
             'aria-hidden': true, 'data-route-icon': true,
-            style: { display: 'grid', placeItems: 'center', flex: '0 0 auto', width: '1.5rem', height: '1.5rem' },
+            style: { display: 'grid', placeItems: 'center', flex: '0 0 auto', width: '1.5rem', height: '1.5rem', marginTop: '0.125rem' },
             children: brandIcon(slug, logos, 24)
           }),
           jsxs('div', {
@@ -296,10 +341,73 @@ function RouteCard({ data, alert, logos }) {
                 'data-chip-label': true,
                 style: { marginTop: '0.125rem', fontSize: '0.75rem', lineHeight: 1.3, color: alert ? WARNING : 'var(--ui-text-tertiary)' },
                 children: alert ? `${chip} · fallback` : chip
-              })
+              }),
+              jsx(Quota, { windows: slug ? quotaWindows(data.usage?.[slug]) : [] })
             ]
           })
         ]
+      })
+    ]
+  })
+}
+
+// Subscription quota from Hermes' own usage cache (model.options): account-
+// wide windows only, as remaining percent. Nothing for API keys or pools:
+// Hermes reports no balance there, and a pooled average would be invented.
+function quotaWindows(usage) {
+  const windows = Array.isArray(usage?.windows) ? usage.windows : []
+  const named = windows
+    .filter(w => w && w.scope !== 'model' && Number.isFinite(w.used_percent))
+    .map(w => {
+      const text = typeof w.label === 'string' ? w.label : ''
+      const short = /session|5.?h|hour/i.test(text) ? '5h' : /week/i.test(text) ? 'Week' : /day/i.test(text) ? 'Day' : /month/i.test(text) ? 'Month' : null
+      return short && { label: short, title: text, left: Math.max(0, Math.min(100, Math.round(100 - w.used_percent))), resetsAt: w.resets_at || null }
+    })
+    .filter(Boolean)
+  const order = ['5h', 'Day', 'Week', 'Month']
+  return named.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label)).slice(0, 2)
+}
+
+function resetText(iso) {
+  const at = iso ? Date.parse(iso) : NaN
+  if (!Number.isFinite(at)) return ''
+  const d = new Date(at)
+  const sameDay = d.toDateString() === new Date().toDateString()
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return ` · resets ${sameDay ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`}`
+}
+
+function Quota({ windows }) {
+  if (!windows.length) return null
+  return jsxs('div', {
+    'data-quota': true, style: { marginTop: '0.5rem' },
+    children: [
+      jsx('div', { style: { fontSize: '0.625rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--ui-text-tertiary)' }, children: 'Remaining' }),
+      jsx('div', {
+        style: { display: 'grid', gridTemplateColumns: `repeat(${windows.length}, minmax(0, 1fr))`, gap: '0.75rem', marginTop: '0.25rem' },
+        children: windows.map(w => {
+          const low = w.left <= 15
+          return jsxs('div', {
+            title: `${w.title}: ${w.left}% left${resetText(w.resetsAt)}`, 'data-window': w.label,
+            children: [
+              jsxs('div', {
+                style: { display: 'flex', justifyContent: 'space-between', fontSize: '0.6875rem', lineHeight: 1.3 },
+                children: [
+                  jsx('span', { style: { color: 'var(--ui-text-tertiary)' }, children: w.label }),
+                  jsx('span', { style: { color: low ? WARNING : 'var(--ui-text-secondary)', fontVariantNumeric: 'tabular-nums', fontWeight: 500 }, children: `${w.left}%` })
+                ]
+              }),
+              jsx('div', {
+                style: { height: 3, marginTop: '0.1875rem', borderRadius: 2, background: 'var(--ui-bg-tertiary)', overflow: 'hidden' },
+                children: jsx('div', {
+                  'data-bar': w.left,
+                  style: { width: `${w.left}%`, height: '100%', borderRadius: 2,
+                    background: low ? WARNING : 'color-mix(in srgb, var(--ui-accent) 65%, var(--ui-text-secondary))' }
+                })
+              })
+            ]
+          }, w.label)
+        })
       })
     ]
   })
@@ -497,6 +605,7 @@ export default {
           title,
           message,
           ...presentation,
+          // The app's own vertical-slot notices carry no plugin-provided id.
           // A warning defaults to no expiry; Temporary must say how long.
           persistent: options.popup === 'dismiss',
           durationMs: options.popup === 'dismiss' ? 0 : 5000
@@ -520,9 +629,15 @@ export default {
       const deliver = () => {
         clearChangeNotice()
         if (!disposed && $state.get().observed === to) {
-          const { names } = $state.get()
-        // A plain change is news, not a warning; only a reported fallback is amber.
-        notify('Provider change confirmed', `${label(from, names)} → ${label(to, names)}`, {}, 'Provider change confirmed', 'info')
+          const { names, fallback } = $state.get()
+          if (fallback?.from && to === fallback.from) {
+            // The fallback is over: the primary answers again.
+            publish({ fallback: null })
+            notify(`Back on ${label(to, names)}`, `The fallback to ${label(from, names)} is over.`, { icon: 'pass' }, `Back on ${label(to, names)}`, 'success')
+            return
+          }
+          // A plain change is news, not a warning; only a reported fallback is amber.
+          notify(`Now using ${label(to, names)}`, `Switched from ${label(from, names)}.`, { icon: 'arrow-swap' }, `Now using ${label(to, names)}`, 'info')
         }
       }
       // Let the status chip paint first. A background window may not get frames.
@@ -587,7 +702,7 @@ export default {
             providerNames.set(row.slug, row.name.trim() === 'custom' ? 'Custom' : row.name)
           }
         }
-        publish({ names: Object.fromEntries(providerNames) })
+        publish({ names: Object.fromEntries(providerNames), usage: usageOf(result) })
         const selected = $state.get().selected
         if (revision !== commitRevision && selected) {
           // A late catalog can still name the newer confirmed provider.
@@ -600,6 +715,31 @@ export default {
         if (runtime && !stale()) clearObserved()
       })
     }
+
+    // Usage rows straight from the same model.options reply: single-account
+    // windows only (pools report per-account rows, never one provider gauge).
+    const usageOf = result => Object.fromEntries((Array.isArray(result?.providers) ? result.providers : [])
+      .filter(row => validId(row?.slug) && Array.isArray(row?.usage?.windows) && row.usage.windows.length)
+      .map(row => [row.slug, { windows: row.usage.windows }]))
+    // Hermes refreshes its usage cache in the background; re-read the
+    // selection-free part after each turn and every few minutes.
+    let usageAt = 0
+    const refreshUsage = (force = false) => {
+      const o = owner()
+      if (!o || disposed || (!force && Date.now() - usageAt < 20000)) return
+      usageAt = Date.now()
+      const token = selectionGeneration
+      Promise.resolve().then(async () => {
+        if (typeof host.profileRoutes !== 'function' || typeof host.requestProfile !== 'function') return null
+        const matches = (await host.profileRoutes(o.connectionId)).filter(r => r.connectionId === o.connectionId
+          && r.profile === o.profile && r.targetProfile)
+        if (matches.length !== 1 || token !== selectionGeneration || disposed) return null
+        return host.requestProfile(matches[0], 'model.options', { session_id: o.sessionId, explicit_only: true }, 4000)
+      }).then(result => {
+        if (result && token === selectionGeneration && !disposed) publish({ usage: usageOf(result) })
+      }).catch(() => {})
+    }
+    const usageTimer = setInterval(() => refreshUsage(), 180000)
 
     const reset = () => {
       generation++
@@ -638,6 +778,7 @@ export default {
       clearChangeNotice()
       clearTimeout(snapshotTimer)
       clearHighlight()
+      clearInterval(usageTimer)
       off.forEach(f => f())
     })
 
@@ -658,8 +799,9 @@ export default {
         clearHighlight()
         highlightTimer = setTimeout(() => publish({ highlight: false }), options.duration)
       }
-      const { title, message, ...presentation } = fallbackCopy(event.payload.text, $state.get().names)
-      notify(title, message, presentation, 'Provider fallback')
+      const { title, message, kind, from, retrySeconds, ...presentation } = fallbackCopy(event.payload.text, $state.get().names)
+      if (from) publish({ fallback: { from, retryAt: retrySeconds === null ? null : Date.now() + retrySeconds * 1000 } })
+      notify(title, message, presentation, title, kind)
     })
 
     // A verified runtime route: a canonical, non-lazy session.info that carries
@@ -703,6 +845,7 @@ export default {
       }
       if (validId(p.provider)) {
         commitRevision = p.revision
+        publish({ fallback: null })
         selectRoute(p.provider)
         const observed = $state.get().observed
         if (observed && observed !== p.provider) publish({ next: p.provider })
@@ -746,6 +889,7 @@ export default {
         generation++
         const { observed, selected } = $state.get()
         if (!observed && selected) publish({ committed: selected.provider })
+        refreshUsage()
       })
     }
 

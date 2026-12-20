@@ -71,9 +71,14 @@ function harness({ provider = 'nous', model = 'deepseek/deepseek-v4.1-flash-1017
   const clock = {
     setTimeout(fn, ms) { const id = ++serial; timers.set(id, { fn, at: now + ms }); return id },
     clearTimeout(id) { timers.delete(id) },
+    setInterval(fn, ms) { const id = ++serial; timers.set(id, { fn, at: now + ms, every: ms }); return id },
+    clearInterval(id) { timers.delete(id) },
     advance(ms) {
       now += ms
-      for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.fn() }
+      for (const [id, timer] of [...timers]) if (timer.at <= now) {
+        if (timer.every) timers.set(id, { ...timer, at: now + timer.every }); else timers.delete(id)
+        timer.fn()
+      }
     },
     get size() { return timers.size }
   }
@@ -92,7 +97,7 @@ function harness({ provider = 'nous', model = 'deepseek/deepseek-v4.1-flash-1017
 
 async function load(h) {
   const code = await readFile(new URL('../desktop/plugin.js', import.meta.url), 'utf8')
-  const context = vm.createContext({ ...h.browser, setTimeout: h.clock.setTimeout, clearTimeout: h.clock.clearTimeout, Date, console, Promise })
+  const context = vm.createContext({ ...h.browser, setTimeout: h.clock.setTimeout, clearTimeout: h.clock.clearTimeout, setInterval: h.clock.setInterval, clearInterval: h.clock.clearInterval, Date, console, Promise })
   const mod = new vm.SourceTextModule(code, { context, identifier: 'plugin.js' })
   await mod.link(spec => {
     const values = spec === '@hermes/plugin-sdk' ? h.sdk
@@ -202,8 +207,9 @@ test('a same-model provider change is confirmed once and labelled as a change, n
   assert.match(tipText(h), /Provider: xAI Grok Confirmed by the running agent\./)
   assert.doesNotMatch(tipText(h), /xai-oauth/)
   assert.equal(h.notices.length, 1)
-  assert.equal(h.notices[0].title, 'Provider change confirmed')
-  assert.equal(h.notices[0].message, 'Nous → xAI (sub)')
+  assert.equal(h.notices[0].title, 'Now using xAI (sub)')
+  assert.equal(h.notices[0].message, 'Switched from Nous.')
+  assert.equal(h.notices[0].icon, 'arrow-swap')
   assert.doesNotMatch(h.notices[0].title, /fallback/i)
   assert.equal(h.notices[0].kind, 'info')
   h.dispose()
@@ -249,7 +255,7 @@ test('the chip changes before the browser delivers the neutral popup', async () 
   h.clock.advance(16)
   assert.equal(h.notices.length, 0)
   h.clock.advance(16)
-  assert.deepEqual(h.notices.map(n => n.message), ['Nous → xAI (sub)'])
+  assert.deepEqual(h.notices.map(n => n.title), ['Now using xAI (sub)'])
   h.clock.advance(300)
   assert.equal(h.notices.length, 1)
   h.dispose()
@@ -265,7 +271,7 @@ test('a provider is observed from the active turn before its reply settles', asy
   h.emit('agent.step', { iteration: 1 }, turn(2, 21))
   await settle()
   assert.match(shown(h), /xAI/)
-  assert.deepEqual(h.notices.map(n => n.message), ['Nous → xAI (sub)'])
+  assert.deepEqual(h.notices.map(n => n.title), ['Now using xAI (sub)'])
   h.dispose()
 })
 
@@ -281,7 +287,7 @@ test('current execution usage confirms the provider; old, replayed and idle usag
   assert.equal(shown(h).trim(), 'xAI (sub)')
   h.emit('session.usage', { provider: 'nous', api_calls: 4 }, turn(2, 22))
   assert.equal(shown(h).trim(), 'xAI (sub)')
-  assert.deepEqual(h.notices.map(n => n.message), ['Nous → xAI (sub)'])
+  assert.deepEqual(h.notices.map(n => n.title), ['Now using xAI (sub)'])
   h.dispose()
 })
 
@@ -336,9 +342,12 @@ test('a deferred receipt names no provider and says so', async () => {
 test('reported fallback separates the route, quota error and retry timing for display', async () => {
   const h = await boot()
   h.emit('status.update', { kind: 'fallback', text: '⚠️ Model fallback: grok-4.7 via xai-oauth could not respond (billing or quota exhausted: HTTP 402: {"error":"Grok Build usage balance exhausted"}); using deepseek/deepseek-v4.1-flash-1017 via nous. Primary retry eligible in ~59 s; recovery is not guaranteed.' })
-  assert.equal(h.notices[0].title, '[xAI (sub)] grok-4.7 → [Nous] deepseek/deepseek-v4.1-flash-1017')
-  assert.equal(h.notices[0].message, 'Fallback · Grok Build usage balance exhausted (HTTP 402)')
-  assert.equal(h.notices[0].meta, 'Primary retry eligible in ~59 s · recovery not guaranteed')
+  assert.equal(h.notices[0].title, 'Switched to Nous')
+  assert.equal(h.notices[0].message, 'xAI (sub) reached its usage limit.')
+  assert.equal(h.notices[0].meta, 'Retry in ~59 s')
+  assert.equal(h.notices[0].detail, 'grok-4.7 → deepseek/deepseek-v4.1-flash-1017\nGrok Build usage balance exhausted (HTTP 402)')
+  assert.equal(h.notices[0].icon, 'arrow-swap')
+  assert.equal(h.notices[0].kind, 'warning')
   assert.equal(h.notices[0].accentColor, 'var(--ui-status-warning)')
   assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.dispose()
@@ -347,26 +356,27 @@ test('reported fallback separates the route, quota error and retry timing for di
 test('the older "unavailable" fallback wording (Hermes 0.23) gets the same route display', async () => {
   const h = await boot()
   h.emit('status.update', { kind: 'fallback', text: '⚠️ Model fallback: grok-4.7 via xai-oauth unavailable (rate limited); using deepseek/deepseek-v4.1-flash-1017 via nous. Primary retry eligible in ~30 s; recovery is not guaranteed.' })
-  assert.equal(h.notices[0].title, '[xAI (sub)] grok-4.7 → [Nous] deepseek/deepseek-v4.1-flash-1017')
-  assert.equal(h.notices[0].message, 'Fallback · rate limited')
-  assert.equal(h.notices[0].meta, 'Primary retry eligible in ~30 s · recovery not guaranteed')
+  assert.equal(h.notices[0].title, 'Switched to Nous')
+  assert.equal(h.notices[0].message, 'xAI (sub) is rate-limited.')
+  assert.equal(h.notices[0].meta, 'Retry in ~30 s')
   h.dispose()
 })
 
 test('fallback without retry timing says it was not reported', async () => {
   const h = await boot()
   h.emit('status.update', { kind: 'fallback', text: 'Model fallback: model-a via xai-oauth could not respond (provider overloaded); using model-b via nous.' })
-  assert.equal(h.notices[0].message, 'Fallback · provider overloaded')
-  assert.equal(h.notices[0].meta, 'Primary retry: not reported')
+  assert.equal(h.notices[0].message, 'xAI (sub) is unavailable right now.')
+  assert.equal(h.notices[0].meta, 'Retry time not reported')
   h.dispose()
 })
 
 test('credential-resolution fallbacks also get a route and short reason', async () => {
   const h = await boot()
   h.emit('status.update', { kind: 'fallback', text: '⚠️ Provider fallback: xai-oauth/grok-4.7 unavailable; using nous/deepseek/deepseek-v4.1-flash-1017 for this response.' })
-  assert.equal(h.notices[0].title, '[xAI (sub)] grok-4.7 → [Nous] deepseek/deepseek-v4.1-flash-1017')
-  assert.equal(h.notices[0].message, 'Fallback · Primary provider unavailable')
-  assert.equal(h.notices[0].meta, 'Primary retry: not reported')
+  assert.equal(h.notices[0].title, 'Switched to Nous')
+  assert.equal(h.notices[0].message, 'xAI (sub) is unavailable.')
+  assert.equal(h.notices[0].meta, 'Retry time not reported')
+  assert.equal(h.notices[0].detail, 'grok-4.7 → deepseek/deepseek-v4.1-flash-1017')
   h.dispose()
 })
 
@@ -760,6 +770,89 @@ test('compact settings: only the chosen option is filled, small switches, accent
   // Choosing the active option again is a no-op.
   segments(h, 'Fallback popup').props.onChange('dismiss')
   assert.equal(h.values.get('settings'), undefined)
+  h.dispose()
+})
+
+const CLAUDE = 'claude-subscription-directsdk-experimental'
+const WINDOWS = [
+  { label: 'Current session', used_percent: 83, resets_at: '2026-12-21T00:30:00+00:00', scope: 'account' },
+  { label: 'Current week', used_percent: 19, resets_at: '2026-12-26T11:00:00+00:00', scope: 'account' },
+  { label: 'Opus weekly', used_percent: 50, scope: 'model' }
+]
+const quota = h => nodes(panel(h)).find(n => n.props?.['data-quota'])
+const bars = h => nodes(quota(h)).filter(n => n.props?.['data-window']).map(n => [n.props['data-window'], text(n).replace(/\s+/g, '')])
+
+test('route card shows remaining subscription quota as two bars, account windows only', async () => {
+  const h = await boot({ provider: CLAUDE, providers: [{ slug: CLAUDE, name: 'Claude Code (subscription)', usage: { windows: WINDOWS } }] })
+  assert.ok(quota(h), 'quota block missing')
+  assert.match(text(quota(h)), /^Remaining/)
+  assert.deepEqual(bars(h), [['5h', '5h17%'], ['Week', 'Week81%']])
+  const fills = nodes(quota(h)).filter(n => n.props?.['data-bar'] !== undefined).map(n => n.props.style.width)
+  assert.deepEqual(fills, ['17%', '81%'])
+  // Low remaining turns amber; the reset time is in the hover title.
+  const five = nodes(quota(h)).find(n => n.props?.['data-window'] === '5h')
+  assert.match(five.props.title, /Current session: 17% left · resets /)
+  h.dispose()
+  const low = await boot({ provider: CLAUDE, providers: [{ slug: CLAUDE, name: 'C', usage: { windows: [{ label: 'Session', used_percent: 90, scope: 'account' }] } }] })
+  assert.ok(nodes(quota(low)).some(n => n.props?.style?.background === 'var(--ui-status-warning)'))
+  low.dispose()
+})
+
+test('no quota block for API keys, credential pools or missing usage', async () => {
+  for (const row of [
+    { slug: 'openrouter', name: 'OpenRouter' },
+    { slug: 'xai-oauth', name: 'xAI', usage: { accounts: [{ id: 'a', windows: [{ label: 'Session', used_percent: 10 }], state: 'ready' }] } },
+    { slug: CLAUDE, name: 'C', usage: { windows: [] } }
+  ]) {
+    const h = await boot({ provider: row.slug, providers: [row] })
+    assert.equal(quota(h), undefined, row.slug)
+    h.dispose()
+  }
+})
+
+test('quota is re-read after a turn ends (throttled), without touching the selection', async () => {
+  const h = await boot({ provider: CLAUDE, providers: [{ slug: CLAUDE, name: 'C', usage: { windows: WINDOWS } }] })
+  h.setRequest(async () => ({ provider: 'nous', providers: [{ slug: CLAUDE, name: 'C', usage: { windows: [{ label: 'Session', used_percent: 95, scope: 'account' }] } }] }))
+  h.emit('message.start', {}, turn())
+  h.emit('message.complete', {}, turn(2, 21))
+  await settle()
+  assert.deepEqual(bars(h), [['5h', '5h5%']])
+  assert.match(details(h), /Selected route\s+C/, 'selection unchanged')
+  h.dispose()
+})
+
+test('a fallback onto an API key says it is now billed per token', async () => {
+  const h = await boot()
+  h.emit('status.update', { kind: 'fallback', text: '⚠️ Model fallback: claude-opus-5-5 via claude-subscription-directsdk-experimental could not respond (HTTP 429: {"error":{"message":"Usage limit reached for this window"}}); using gpt-5.5 via openrouter. Primary retry eligible in ~300 s; recovery is not guaranteed.' })
+  assert.equal(h.notices[0].title, 'Switched to OpenRouter (API)')
+  assert.equal(h.notices[0].message, 'Claude Code (sub) reached its usage limit.')
+  assert.equal(h.notices[0].meta, 'Now billed per token · retry in ~5 min')
+  h.dispose()
+  const sub = await boot()
+  sub.emit('status.update', { kind: 'fallback', text: '⚠️ Model fallback: a via claude-subscription-directsdk-experimental could not respond (timeout); using b via openai-codex.' })
+  assert.doesNotMatch(sub.notices[0].meta, /billed/)
+  sub.dispose()
+})
+
+test('when the primary is confirmed again after a fallback, one "Back on" notice replaces the change notice', async () => {
+  const h = await boot()
+  h.emit('session.info', RUNTIME(CLAUDE))
+  await settle()
+  h.emit('message.start', {}, turn())
+  h.emit('status.update', { kind: 'fallback', text: '⚠️ Model fallback: a via claude-subscription-directsdk-experimental could not respond (rate limited); using b via openai-codex. Primary retry eligible in ~240 s; recovery is not guaranteed.' }, turn(2, 21))
+  assert.match(tipText(h), /Fallback from Claude Code \(sub\) · retry in ~4 min/)
+  h.emit('session.usage', { provider: 'openai-codex' }, turn(2, 22))
+  await settle()
+  h.emit('message.complete', {}, turn(2, 23))
+  h.emit('message.start', {}, turn(3, 30))
+  h.emit('session.usage', { provider: CLAUDE }, turn(3, 31))
+  await settle()
+  const last = h.notices.at(-1)
+  assert.equal(last.title, 'Back on Claude Code (sub)')
+  assert.equal(last.kind, 'success')
+  assert.equal(last.icon, 'pass')
+  assert.ok(!h.notices.some(n => /^Now using/.test(n.title)))
+  assert.doesNotMatch(tipText(h), /Fallback from/)
   h.dispose()
 })
 
