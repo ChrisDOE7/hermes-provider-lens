@@ -160,14 +160,15 @@ test('a verified runtime event is the only thing shown as the observed provider'
   const h = await boot()
   // The snapshot is a selection, never the observed runtime. Its status lives in the tooltip.
   assert.equal(shown(h).trim(), 'Nous')
-  assert.match(tipText(h), /Selected route: Nous · nous/)
+  assert.match(tipText(h), /Selected route: Nous Portal/)
+  assert.doesNotMatch(tipText(h), /\bnous\b/)
   assert.match(tipText(h), /Runtime not confirmed/)
-  assert.doesNotMatch(tipText(h), /Observed runtime/)
+  assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.emit('session.info', RUNTIME('nous'))
   await settle()
   assert.match(shown(h), /Nous/)
   assert.doesNotMatch(details(h), /Observed runtime:/)
-  assert.match(tipText(h), /Provider: Nous · nous · Observed runtime/)
+  assert.match(tipText(h), /Provider: Nous Portal Confirmed by the running agent\./)
   h.dispose()
 })
 
@@ -176,7 +177,7 @@ test('an unverified selection is never presented as the active provider', async 
   h.emit('session.info', { provider: 'xai-oauth', running: true, revision: 3 })
   await settle()
   assert.doesNotMatch(details(h), /Observed runtime: xAI/)
-  assert.doesNotMatch(tipText(h), /Observed runtime/)
+  assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.dispose()
 })
 
@@ -187,7 +188,8 @@ test('a same-model provider change is confirmed once and labelled as a change, n
   h.emit('session.info', { ...RUNTIME('xai-oauth'), revision: 8 })
   await settle()
   assert.match(shown(h), /xAI/)
-  assert.match(tipText(h), /Provider: xAI \(sub\) · xai-oauth · Observed runtime/)
+  assert.match(tipText(h), /Provider: xAI Grok Confirmed by the running agent\./)
+  assert.doesNotMatch(tipText(h), /xai-oauth/)
   assert.equal(h.notices.length, 1)
   assert.equal(h.notices[0].title, 'Provider change confirmed')
   assert.equal(h.notices[0].message, 'Nous → xAI (sub)')
@@ -202,7 +204,7 @@ test('an unmapped provider uses Hermes catalog name for its exact slug, never a 
   h.emit('session.info', RUNTIME('openai'))
   await settle()
   assert.equal(shown(h).trim(), 'OpenAI')
-  assert.match(tipText(h), /Provider: OpenAI · openai/)
+  assert.match(tipText(h), /Provider: OpenAI/)
   // A payer-map entry still wins over the catalog's wording.
   h.emit('session.info', { ...RUNTIME('nous'), revision: 8 })
   await settle()
@@ -327,7 +329,7 @@ test('reported fallback separates the route, quota error and retry timing for di
   assert.equal(h.notices[0].message, 'Fallback · Grok Build usage balance exhausted (HTTP 402)')
   assert.equal(h.notices[0].meta, 'Primary retry eligible in ~59 s · recovery not guaranteed')
   assert.equal(h.notices[0].accentColor, 'var(--ui-status-warning)')
-  assert.doesNotMatch(tipText(h), /Observed runtime/)
+  assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.dispose()
 })
 
@@ -369,7 +371,7 @@ test('a reported fallback highlights, notifies and never invents a destination',
   assert.equal(h.notices[0].persistent, true)
   assert.equal(h.notices[0].durationMs, 0)
   assert.equal(h.os.length, 0)
-  assert.doesNotMatch(tipText(h), /Observed runtime/)
+  assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.dispose()
 })
 
@@ -715,6 +717,22 @@ test('a saved icon-only chip style is read back on load', async () => {
   h.dispose()
 })
 
+test('the tooltip names the provider by Hermes full name, never by its technical ID', async () => {
+  const h = await boot({ provider: 'claude-subscription-directsdk-experimental',
+    providers: [{ slug: 'claude-subscription-directsdk-experimental', name: 'Claude Code (subscription)' }] })
+  assert.equal(shown(h).trim(), 'Claude Code (sub)')
+  assert.match(tipText(h), /^Selected route: Claude Code \(subscription\) Runtime not confirmed\.$/)
+  assert.doesNotMatch(tipText(h), /directsdk/)
+  // The ID stays reachable on hover over the name in the popover.
+  const name = nodes(panel(h)).find(n => n.type === 'div' && n.props.children === 'Claude Code (subscription)')
+  assert.equal(name.props.title, 'claude-subscription-directsdk-experimental')
+  // Without a catalog name the tooltip falls back to the chip label.
+  h.emit('session.info', { ...RUNTIME('deepseek'), revision: 8 })
+  await settle()
+  assert.match(tipText(h), /^Provider: DeepSeek \(API\) Confirmed by the running agent\./)
+  h.dispose()
+})
+
 test('a disconnect shows unknown rather than a stale provider', async () => {
   const h = await boot()
   h.emit('session.info', RUNTIME('nous'))
@@ -743,7 +761,7 @@ test('a verified route expires instead of claiming the provider forever', async 
   await settle()
   assert.match(shown(h), /Nous/)
   h.clock.advance(120000)
-  assert.doesNotMatch(tipText(h), /Observed runtime/)
+  assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.dispose()
 })
 
@@ -753,7 +771,7 @@ test('conflicting runtime claims at one revision fail closed', async () => {
   await settle()
   h.emit('session.info', { ...RUNTIME('xai-oauth'), revision: 7 })
   await settle()
-  assert.doesNotMatch(tipText(h), /Observed runtime/)
+  assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.dispose()
 })
 
@@ -790,7 +808,7 @@ test('unsafe provider IDs are not rendered into chrome', async () => {
   h.emit('session.info', RUNTIME('evil\u202eevil'))
   await settle()
   assert.doesNotMatch(shown(h), /evil/)
-  assert.doesNotMatch(tipText(h), /Observed runtime/)
+  assert.doesNotMatch(tipText(h), /Confirmed by the running agent/)
   h.dispose()
 })
 

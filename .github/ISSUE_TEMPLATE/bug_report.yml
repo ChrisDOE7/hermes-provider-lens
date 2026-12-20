@@ -13,7 +13,7 @@ body:
     id: provider
     attributes:
       label: Provider ID
-      description: Shown in the chip's hover tooltip, e.g. openai-codex.
+      description: Click the chip and hover the provider name in the popover, e.g. openai-codex.
   - type: input
     id: versions
     attributes:

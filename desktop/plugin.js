@@ -218,18 +218,27 @@ function ChipDetail() {
   })
 }
 
+// Hover text: Hermes' own full name for the provider (the model picker's
+// label, e.g. "Claude Code (subscription)"), never the technical ID. The ID
+// stays available on hover over the name in the popover's route card.
+function fullName(raw, names) {
+  const named = validId(raw) && names && Object.prototype.hasOwnProperty.call(names, raw) ? names[raw] : null
+  return validId(named) ? named.trim() : label(raw, names)
+}
+
 function BarTip() {
   const data = useValue($state)
-  const name = id => label(id, data.names)
+  const name = id => fullName(id, data.names)
   const lines = [data.observed
-    ? `Provider: ${name(data.observed)} · ${data.observed} · Observed runtime`
+    ? `Provider: ${name(data.observed)}`
     : data.committed
-      ? `Selected route: ${name(data.committed)} · ${data.committed}`
+      ? `Selected route: ${name(data.committed)}`
       : UNKNOWN]
-  if (!data.observed && data.committed) lines.push('Runtime not confirmed.')
+  if (data.observed) lines.push('Confirmed by the running agent.')
+  else if (data.committed) lines.push('Runtime not confirmed.')
   if (data.next && data.next !== data.observed) lines.push(`Next turn: ${name(data.next)} (not yet confirmed)`)
   if (data.queued && !data.next) lines.push('Next turn: selection changed (provider not reported)')
-  if (data.observed && data.committed && data.committed !== data.observed) lines.push(`Selected route: ${name(data.committed)} · ${data.committed}`)
+  if (data.observed && data.committed && data.committed !== data.observed) lines.push(`Selected route: ${name(data.committed)}`)
   return jsx('div', { children: lines.map(line => jsx('div', { children: line }, line)) })
 }
 

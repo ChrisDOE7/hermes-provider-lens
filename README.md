@@ -22,8 +22,10 @@ chat, and tells you when Hermes falls back to another one.
 | `Claude Code (sub)` (amber) | Hermes reported a fallback in this chat. Stays amber for the duration you set. |
 | `Provider unknown` | No focused chat, gateway disconnected, ambiguous route, or the last confirmation expired. |
 
-Hover the chip for details: provider ID, whether the route is confirmed, and a
-queued change for the next turn. Click it for the settings popover.
+Hover the chip for details: the provider's full name in Hermes (e.g. "Claude
+Code (subscription)"), whether the route is confirmed, and a queued change for
+the next turn. Click it for the settings popover; hovering the provider name
+there shows its technical ID.
 
 <p align="center">
   <img src="docs/tooltip.png" alt="Hover tooltip: Selected route: Claude (sub) · claude-subscription-directsdk-experimental, Runtime not confirmed" width="560">
