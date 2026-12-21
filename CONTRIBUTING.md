@@ -1,6 +1,20 @@
 # Contributing
 
-Thanks for helping. Bug reports and small, focused pull requests are welcome.
+Thanks for helping. Bug reports, ideas and small, focused pull requests are
+welcome.
+
+## Where to go
+
+| You have | Go to |
+|---|---|
+| A question, or you are unsure whether it is a bug | [Discussions → Q&A](https://github.com/ChrisDOE7/hermes-provider-lens/discussions/categories/q-a) |
+| An idea you want to talk through | [Discussions → Ideas](https://github.com/ChrisDOE7/hermes-provider-lens/discussions/categories/ideas) |
+| Something that shows wrong | [Bug report](https://github.com/ChrisDOE7/hermes-provider-lens/issues/new?template=bug_report.yml) |
+| A concrete improvement | [Feature request](https://github.com/ChrisDOE7/hermes-provider-lens/issues/new?template=feature_request.yml) |
+| A security problem | [Private report](https://github.com/ChrisDOE7/hermes-provider-lens/security/advisories/new), never a public issue |
+
+For anything bigger than a small fix, open an issue or discussion first so we
+can agree on the approach before you write code.
 
 ## Before you open a pull request
 
@@ -24,6 +38,14 @@ All three must pass. CI runs the first two on every push and pull request.
 - UI copy is English, short, and uses theme variables, never hardcoded colours.
 - Add or update a test in `tests/` for every behaviour change, and note the
   change in `CHANGELOG.md`.
+
+## How pull requests are handled
+
+Fork the repository, push to a branch in your fork and open a pull request
+against `main`. CI runs once the maintainer approves it for outside
+contributors. Only the maintainer merges. A merged change reaches users only
+in a release that is pinned in the Hermes plugin catalog, after another review
+there.
 
 ## Trying a change locally
 

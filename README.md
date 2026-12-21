@@ -165,8 +165,12 @@ Desktop hot-reloads it.
 
 ## Contributing
 
-Issues and pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
-Security problems: see [SECURITY.md](SECURITY.md).
+Ideas and improvements are welcome:
+
+- **Questions and ideas:** [Discussions](https://github.com/ChrisDOE7/hermes-provider-lens/discussions)
+- **Bugs and concrete feature requests:** [Issues](https://github.com/ChrisDOE7/hermes-provider-lens/issues/new/choose)
+- **Code:** a pull request from your fork; see [CONTRIBUTING.md](CONTRIBUTING.md)
+- **Security problems:** privately, see [SECURITY.md](SECURITY.md)
 
 ## License
 

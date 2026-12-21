@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest an improvement to the chip, popover or notices.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Open questions and loose ideas are welcome in
+        [Discussions](https://github.com/ChrisDOE7/hermes-provider-lens/discussions) too.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or getting in your way?
+      description: The situation, not the solution yet. E.g. "After a fallback I can't tell when the primary is back."
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?
+      description: Where it would show up (chip, tooltip, popover, popup) and what it would say.
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Provider(s) concerned
+      description: Provider ID if it is provider-specific, e.g. openai-codex.
+  - type: input
+    id: hermes
+    attributes:
+      label: Hermes version
+      description: Output of `hermes --version`.
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: This works without network calls, credentials or file access (the plugin reads only what Hermes already reports).

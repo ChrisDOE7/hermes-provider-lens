@@ -1,5 +1,11 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
+  - name: Question
+    url: https://github.com/ChrisDOE7/hermes-provider-lens/discussions/categories/q-a
+    about: How something works, or whether it is a bug. Ask in Discussions.
+  - name: Idea to talk through
+    url: https://github.com/ChrisDOE7/hermes-provider-lens/discussions/categories/ideas
+    about: Not sure yet what it should look like? Start a discussion.
   - name: Security vulnerability
     url: https://github.com/ChrisDOE7/hermes-provider-lens/security/advisories/new
     about: Report privately, not in a public issue.
