@@ -1,16 +1,13 @@
 # Provider Lens
 
-<p align="center"><img src="docs/cover.png" alt="Provider Lens" width="800"></p>
+<p align="center"><img src="docs/cover.jpg" alt="Provider Lens: a Hermes Desktop plugin that shows which provider answers your chat and when Hermes falls back" width="800"></p>
 
 **Which provider is actually answering this chat?** Provider Lens adds one chip
 to the Hermes Desktop status bar that names the provider serving the focused
 chat, and tells you when Hermes falls back to another one.
 
 <p align="center">
-  <img src="docs/settings.png" alt="Provider Lens settings popover: selected route card and fallback alert settings" width="420">
-</p>
-<p align="center">
-  <img src="docs/fallback-popup.png" alt="Fallback popup: [Claude (sub)] claude-opus-5-5 → [ChatGPT (sub)] gpt-5.5, usage limit reached, retry in ~300 s" width="720">
+  <img src="docs/settings.png" alt="Settings popover: Claude Code (subscription) with 5h 17% and Week 81% remaining, display and fallback alert settings" width="720">
 </p>
 
 ## What you see
@@ -23,13 +20,9 @@ chat, and tells you when Hermes falls back to another one.
 | `Provider unknown` | No focused chat, gateway disconnected, ambiguous route, or the last confirmation expired. |
 
 Hover the chip for details: the provider's full name in Hermes (e.g. "Claude
-Code (subscription)"), whether the route is confirmed, and a queued change for
-the next turn. Click it for the settings popover; hovering the provider name
-there shows its technical ID.
-
-<p align="center">
-  <img src="docs/tooltip.png" alt="Hover tooltip: Selected route: Claude (sub) · claude-subscription-directsdk-experimental, Runtime not confirmed" width="560">
-</p>
+Code (subscription)"), whether the route is confirmed, a running fallback with
+its retry time, and a queued change for the next turn. Click it for the
+settings popover; hovering the provider name there shows its technical ID.
 
 The label names the **payer**, not the model vendor, and says how it is paid
 when the provider ID settles it:
@@ -51,6 +44,24 @@ monochrome in the chip's text colour (so it follows your theme and turns amber
 with the fallback highlight). Unknown providers and `Provider unknown` keep the
 generic routing icon. Logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons)
 (MIT) and are trademarks of their owners; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Notifications
+
+When Hermes falls back, a popup says where it switched, why in plain words,
+and when the primary is retried; the models and the raw error sit under
+*Details*. A fallback from a subscription onto an API key adds **Now billed per
+token**.
+
+<p align="center">
+  <img src="docs/fallback-alerts.png" alt="Fallback popups: Switched to ChatGPT (sub), Claude Code (sub) reached its usage limit, retry in ~5 min; Switched to OpenRouter (API), now billed per token, retry in ~30 min" width="720">
+</p>
+
+A plain provider change gets a neutral notice, and once the primary is
+confirmed again after a fallback, one **Back on …** notice closes it.
+
+<p align="center">
+  <img src="docs/provider-changes.jpg" alt="Notices: Now using ChatGPT (sub), switched from Claude Code (sub); Back on Claude Code (sub), the fallback to ChatGPT (sub) is over" width="720">
+</p>
 
 ## Settings
 
@@ -76,7 +87,7 @@ Settings are saved in the plugin's own Desktop storage.
 
 ## Install
 
-From the catalog (once listed):
+From the [Hermes plugin catalog](https://github.com/NousResearch/hermes-agent/tree/main/plugin-catalog):
 
 ```sh
 hermes plugins install provider-lens
@@ -89,7 +100,7 @@ hermes plugins install ChrisDOE7/hermes-provider-lens
 ```
 
 Then turn it on in **Capabilities → Plugins** (Desktop plugins install switched
-off). Requires Hermes 0.23.0 or newer (tested on 0.23.0 and 1.0.3).
+off). Requires Hermes 0.23.0 or newer (tested on 0.23.0 and 1.0.8).
 
 ## How it decides
 
@@ -98,13 +109,16 @@ off). Requires Hermes 0.23.0 or newer (tested on 0.23.0 and 1.0.3).
   running agent, or provider-stamped `session.usage` for the current turn.
   Observations expire after 2 minutes. Two conflicting claims at the same
   revision show `Provider unknown` instead of picking one.
-- **Quota**: the `usage.windows` Hermes attaches to the selected provider's
-  row in `model.options` (account-wide windows only; never a pooled average).
+- **Quota**: the `usage.windows` (or last-known windows) Hermes attaches to the
+  selected provider's row in `model.options`; account-wide windows only, never
+  a pooled average. The chat's own reading first; where Hermes withholds it,
+  the profile's reading if the profile has a single account for that provider.
 - **Fallback**: only a `status.update` event of kind `fallback` for this chat.
-  Its text is shown as Hermes reported it (route, short reason, retry hint)
-  and is never parsed into the provider state.
+  Its known wording is turned into the popup text (raw text under *Details*);
+  it never feeds the provider state.
 - **Provider change**: two confirmed providers in a row that differ produce
-  one neutral info notice (`Provider change confirmed: Nous → xAI`).
+  one neutral notice (`Now using xAI (sub)`), or `Back on …` when the primary
+  of a running fallback is confirmed again.
 
 ## Limitations
 
@@ -123,7 +137,8 @@ Desktop plugin SDK.
 - **Reads:** gateway events for the focused chat, plus two read-only gateway
   calls to that chat's own profile: `session.info` (runtime provider) and
   `model.options` (selected provider, catalog names and the subscription
-  usage Hermes already caches; re-read after each turn and every 3 minutes).
+  usage Hermes already caches; read with and without the chat, after each
+  turn and every 3 minutes).
 - **Writes:** its own settings to Desktop plugin storage.
 - **Notifications:** in-app popups, and OS notifications only if you turn them on.
 - **No** network calls, file access, shell commands, credentials, agent tools,
@@ -132,7 +147,7 @@ Desktop plugin SDK.
 ## Development
 
 ```sh
-npm test          # 36 behavioural tests: real plugin.js, mocked SDK, fake clock
+npm test          # behavioural tests: real plugin.js, mocked SDK, fake clock
 npm run check     # syntax check
 hermes plugins validate .
 ```
