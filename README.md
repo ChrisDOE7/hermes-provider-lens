@@ -19,6 +19,13 @@ chat, and tells you when Hermes falls back to another one.
 | `Claude Code (sub)` (amber) | Hermes reported a fallback in this chat. Stays amber for the duration you set. |
 | `Provider unknown` | No focused chat, gateway disconnected, ambiguous route, or the last confirmation expired. |
 
+The chip shows the provider's logo and name, or just the logo (*Display →
+Chip* in the settings):
+
+<p align="center">
+  <img src="docs/chip-styles.jpg" alt="Status bar chip in both styles: the Nous logo alone, and the Nous logo with the name Nous" width="720">
+</p>
+
 Hover the chip for details: the provider's full name in Hermes (e.g. "Claude
 Code (subscription)"), whether the route is confirmed, a running fallback with
 its retry time, and a queued change for the next turn. Click it for the

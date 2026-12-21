@@ -253,7 +253,11 @@ function ChipDetail() {
     'aria-label': data.observed ? `Provider: ${shown}`
       : data.committed ? `Selected provider: ${shown}. Runtime not confirmed.` : UNKNOWN,
     className: 'inline-flex min-w-0 items-center gap-1',
-    style: color ? { color } : undefined,
+    // The app puts this in a text line. An inline-flex box whose first item is
+    // an SVG gets its baseline from the SVG's bottom edge, which lifts the
+    // whole chip by the font's descent; top alignment keeps it on the line
+    // like the neighbouring chips.
+    style: { verticalAlign: 'top', ...(color ? { color } : {}) },
     children: [providerIcon(raw, options.logos), !iconOnly && jsx('span', { className: 'truncate', children: shown })]
   })
 }

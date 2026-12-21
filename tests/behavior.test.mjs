@@ -908,6 +908,15 @@ test('when the primary is confirmed again after a fallback, one "Back on" notice
   h.dispose()
 })
 
+test('the chip content sits on the status-bar line like its neighbours (top-aligned, not on the SVG baseline)', async () => {
+  const h = await boot()
+  assert.equal(tree(h).props.style.verticalAlign, 'top')
+  h.emit('status.update', { kind: 'fallback', text: 'x' })
+  assert.equal(tree(h).props.style.verticalAlign, 'top')
+  assert.equal(tree(h).props.style.color, 'var(--ui-status-warning)')
+  h.dispose()
+})
+
 test('a disconnect shows unknown rather than a stale provider', async () => {
   const h = await boot()
   h.emit('session.info', RUNTIME('nous'))
