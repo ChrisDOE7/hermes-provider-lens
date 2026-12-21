@@ -59,7 +59,10 @@ Click the chip:
 - **Selected route**: the provider picked for this chat, by Hermes' full name.
   For subscriptions, **Remaining** shows the 5-hour and weekly windows as two
   small bars (percent left; reset time on hover), from Hermes' own usage cache.
-  API keys show no bars: Hermes reports no balance for them.
+  API keys show no bars: Hermes reports no balance for them. Where Hermes
+  cannot attribute the chat's own reading (plugin providers such as Claude
+  Code), the profile's reading is used if the profile has one account for that
+  provider; with several, the card says so instead of guessing.
 - **Next turn →**: a pick that takes effect from the next turn.
 - **Display**
   - *Provider logos* (on by default; off shows the routing icon for every provider)

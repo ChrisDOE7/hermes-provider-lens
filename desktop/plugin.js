@@ -336,7 +336,7 @@ function RouteCard({ data, logos }) {
                 },
                 children: name
               }),
-              jsx(Quota, { windows: slug ? quotaWindows(data.usage?.[slug]) : [] })
+              jsx(Quota, { usage: slug ? data.usage?.[slug] : null })
             ]
           })
         ]
@@ -371,18 +371,32 @@ function resetText(iso) {
   return ` · resets ${sameDay ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`}`
 }
 
-function Quota({ windows }) {
+const QUOTA_LABEL = { fontSize: '0.625rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--ui-text-tertiary)' }
+
+function Quota({ usage }) {
+  if (usage?.accounts) {
+    return jsx('div', {
+      'data-quota-hint': true,
+      title: "Hermes can't tell which of them this chat uses, so no quota is shown.",
+      style: { marginTop: '0.375rem', fontSize: '0.6875rem', lineHeight: 1.3, color: 'var(--ui-text-tertiary)' },
+      children: `Quota hidden · ${usage.accounts} accounts signed in`
+    })
+  }
+  const windows = quotaWindows(usage)
   if (!windows.length) return null
+  const source = usage.asOf ? ` · last known, ${resetText(usage.asOf).replace(' · resets ', 'as of ')}`
+    : usage.scope === 'profile' ? ' · profile account' : ''
   return jsxs('div', {
     'data-quota': true, style: { marginTop: '0.5rem' },
     children: [
-      jsx('div', { style: { fontSize: '0.625rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--ui-text-tertiary)' }, children: 'Remaining' }),
+      jsx('div', { style: QUOTA_LABEL, children: 'Remaining' }),
       jsx('div', {
         style: { display: 'grid', gridTemplateColumns: `repeat(${windows.length}, minmax(0, 1fr))`, gap: '0.75rem', marginTop: '0.25rem' },
         children: windows.map(w => {
           const low = w.left <= 15
           return jsxs('div', {
-            title: `${w.title}: ${w.left}% left${resetText(w.resetsAt)}`, 'data-window': w.label,
+            title: `${w.title}: ${w.left}% left${resetText(w.resetsAt)}${source}`, 'data-window': w.label,
+            style: usage.asOf ? { opacity: 0.6 } : undefined,
             children: [
               jsxs('div', {
                 style: { display: 'flex', justifyContent: 'space-between', fontSize: '0.6875rem', lineHeight: 1.3 },
@@ -695,7 +709,8 @@ export default {
             providerNames.set(row.slug, row.name.trim() === 'custom' ? 'Custom' : row.name)
           }
         }
-        publish({ names: Object.fromEntries(providerNames), usage: usageOf(result) })
+        publish({ names: Object.fromEntries(providerNames), usage: mergeUsage(usageOf(result, 'chat'), $state.get().usage) })
+        refreshUsage(true)
         const selected = $state.get().selected
         if (revision !== commitRevision && selected) {
           // A late catalog can still name the newer confirmed provider.
@@ -709,27 +724,51 @@ export default {
       })
     }
 
-    // Usage rows straight from the same model.options reply: single-account
-    // windows only (pools report per-account rows, never one provider gauge).
-    const usageOf = result => Object.fromEntries((Array.isArray(result?.providers) ? result.providers : [])
-      .filter(row => validId(row?.slug) && Array.isArray(row?.usage?.windows) && row.usage.windows.length)
-      .map(row => [row.slug, { windows: row.usage.windows }]))
-    // Hermes refreshes its usage cache in the background; re-read the
-    // selection-free part after each turn and every few minutes.
+    // Quota for one provider row of a model.options reply. Preference: live
+    // windows, then the last good reading Hermes keeps after a failed or
+    // throttled refresh. A multi-account pool only reports its size: a single
+    // provider gauge there would be an invented average.
+    const usageRow = (row, scope) => {
+      const u = row?.usage
+      if (Array.isArray(u?.windows) && u.windows.length) return { windows: u.windows, scope }
+      if (Array.isArray(u?.last_known?.windows) && u.last_known.windows.length) {
+        return { windows: u.last_known.windows, scope, asOf: typeof u.last_known.as_of === 'string' ? u.last_known.as_of : null }
+      }
+      if (Array.isArray(u?.accounts) && u.accounts.length > 1) return { accounts: u.accounts.length, scope }
+      return null
+    }
+    const usageOf = (result, scope) => Object.fromEntries((Array.isArray(result?.providers) ? result.providers : [])
+      .filter(row => validId(row?.slug))
+      .map(row => [row.slug, usageRow(row, scope)])
+      .filter(([, u]) => u))
+    // Hermes gives the chat's own reading only where it can prove the chat's
+    // login (e.g. not for plugin providers such as Claude Code). Otherwise the
+    // profile's reading stands in, but only when the profile has a single
+    // account for that provider; with several, the card says why it is empty.
+    const mergeUsage = (chat, profile) => {
+      const merged = { ...profile }
+      for (const [slug, u] of Object.entries(chat)) if (u.windows || !merged[slug]) merged[slug] = u
+      return merged
+    }
     let usageAt = 0
     const refreshUsage = (force = false) => {
       const o = owner()
       if (!o || disposed || (!force && Date.now() - usageAt < 20000)) return
-      usageAt = Date.now()
+      if (!force) usageAt = Date.now()
       const token = selectionGeneration
       Promise.resolve().then(async () => {
         if (typeof host.profileRoutes !== 'function' || typeof host.requestProfile !== 'function') return null
         const matches = (await host.profileRoutes(o.connectionId)).filter(r => r.connectionId === o.connectionId
           && r.profile === o.profile && r.targetProfile)
         if (matches.length !== 1 || token !== selectionGeneration || disposed) return null
-        return host.requestProfile(matches[0], 'model.options', { session_id: o.sessionId, explicit_only: true }, 4000)
+        const read = params => host.requestProfile(matches[0], 'model.options', params, 4000).catch(() => null)
+        const [chat, profile] = await Promise.all([
+          read({ session_id: o.sessionId, explicit_only: true }),
+          read({ explicit_only: true })
+        ])
+        return { chat: usageOf(chat, 'chat'), profile: usageOf(profile, 'profile') }
       }).then(result => {
-        if (result && token === selectionGeneration && !disposed) publish({ usage: usageOf(result) })
+        if (result && token === selectionGeneration && !disposed) publish({ usage: mergeUsage(result.chat, result.profile) })
       }).catch(() => {})
     }
     const usageTimer = setInterval(() => refreshUsage(), 180000)

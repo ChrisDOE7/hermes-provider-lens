@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3
+
+- Quota for providers where Hermes cannot attribute the chat's own reading
+  (e.g. Claude Code (subscription), a plugin provider): the profile's reading
+  stands in when the profile has a single account for that provider, marked
+  "profile account" on hover. With several accounts the bars are replaced by
+  "Quota hidden · N accounts signed in".
+- A last-known reading (after a failed or throttled refresh) shows dimmed,
+  dated on hover.
+
 ## 0.1.2
 
 - Remaining quota: the route card shows the subscription's 5-hour and weekly

@@ -811,6 +811,62 @@ test('quota is re-read after a turn ends (throttled), without touching the selec
   h.dispose()
 })
 
+// Hermes withholds the chat's own reading where it cannot prove the chat's
+// login (plugin providers such as Claude Code): the chat read has no usage.
+const split = (chatRow, profileRow) => async (method, params) => method === 'session.info'
+  ? RUNTIME(CLAUDE)
+  : { provider: CLAUDE, providers: [params?.session_id ? chatRow : profileRow] }
+
+test('no chat reading: the profile reading stands in, marked on hover', async () => {
+  const h = harness({ provider: CLAUDE })
+  h.setRequest(split({ slug: CLAUDE, name: 'C', usage: null }, { slug: CLAUDE, name: 'C', usage: { windows: WINDOWS } }))
+  ;(await load(h)).register(h.ctx)
+  await settle(); await settle()
+  assert.deepEqual(bars(h), [['5h', '5h17%'], ['Week', 'Week81%']])
+  const five = nodes(quota(h)).find(n => n.props?.['data-window'] === '5h')
+  assert.match(five.props.title, / · profile account$/)
+  // Both reads were made: with and without the chat.
+  const reads = h.calls.filter(c => c[1] === 'model.options').map(c => Boolean(c[2]?.session_id))
+  assert.ok(reads.includes(true) && reads.includes(false))
+  h.dispose()
+})
+
+test('the chat reading wins over the profile reading when Hermes has it', async () => {
+  const h = harness({ provider: CLAUDE })
+  h.setRequest(split({ slug: CLAUDE, name: 'C', usage: { windows: [{ label: 'Session', used_percent: 40, scope: 'account' }] } },
+    { slug: CLAUDE, name: 'C', usage: { windows: WINDOWS } }))
+  ;(await load(h)).register(h.ctx)
+  await settle(); await settle()
+  assert.deepEqual(bars(h), [['5h', '5h60%']])
+  assert.doesNotMatch(nodes(quota(h)).find(n => n.props?.['data-window']).props.title, /profile account/)
+  h.dispose()
+})
+
+test('several accounts for the provider: no bars, a short hint says why', async () => {
+  const pool = { accounts: [{ id: 'a', windows: [{ label: 'Session', used_percent: 10 }] }, { id: 'b', windows: [] }] }
+  const h = harness({ provider: CLAUDE })
+  h.setRequest(split({ slug: CLAUDE, name: 'C', usage: null }, { slug: CLAUDE, name: 'C', usage: pool }))
+  ;(await load(h)).register(h.ctx)
+  await settle(); await settle()
+  assert.equal(quota(h), undefined)
+  const hint = nodes(panel(h)).find(n => n.props?.['data-quota-hint'])
+  assert.equal(text(hint), 'Quota hidden · 2 accounts signed in')
+  assert.match(hint.props.title, /can't tell which/)
+  h.dispose()
+})
+
+test('a last-known reading shows dimmed, dated on hover', async () => {
+  const last = { windows: [], last_known: { windows: WINDOWS, as_of: '2026-12-21T07:15:00+00:00', reason: 'rate_limited' } }
+  const h = harness({ provider: CLAUDE })
+  h.setRequest(split({ slug: CLAUDE, name: 'C', usage: null }, { slug: CLAUDE, name: 'C', usage: last }))
+  ;(await load(h)).register(h.ctx)
+  await settle(); await settle()
+  const five = nodes(quota(h)).find(n => n.props?.['data-window'] === '5h')
+  assert.equal(five.props.style.opacity, 0.6)
+  assert.match(five.props.title, / · last known, as of /)
+  h.dispose()
+})
+
 test('a fallback onto an API key says it is now billed per token', async () => {
   const h = await boot()
   h.emit('status.update', { kind: 'fallback', text: '⚠️ Model fallback: claude-opus-5-5 via claude-subscription-directsdk-experimental could not respond (HTTP 429: {"error":{"message":"Usage limit reached for this window"}}); using gpt-5.5 via openrouter. Primary retry eligible in ~300 s; recovery is not guaranteed.' })
