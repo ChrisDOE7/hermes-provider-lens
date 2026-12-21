@@ -4,11 +4,12 @@
 
 - Quota for providers where Hermes cannot attribute the chat's own reading
   (e.g. Claude Code (subscription), a plugin provider): the profile's reading
-  stands in when the profile has a single account for that provider, marked
-  "profile account" on hover. With several accounts the bars are replaced by
+  stands in when the profile has a single account for that provider. With several accounts the bars are replaced by
   "Quota hidden · N accounts signed in".
-- A last-known reading (after a failed or throttled refresh) shows dimmed,
-  dated on hover.
+- A last-known reading (after a failed or throttled refresh) shows dimmed.
+- Hovering a quota bar shows only when it resets ("Resets in 2 h 10 min",
+  "Resets Sat 12:00") in the app's own tooltip after 100 ms, instead of the
+  slow native browser tooltip.
 
 ## 0.1.2
 

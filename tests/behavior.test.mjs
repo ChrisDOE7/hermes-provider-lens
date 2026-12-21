@@ -779,9 +779,15 @@ test('route card shows remaining subscription quota as two bars, account windows
   assert.deepEqual(bars(h), [['5h', '5h17%'], ['Week', 'Week81%']])
   const fills = nodes(quota(h)).filter(n => n.props?.['data-bar'] !== undefined).map(n => n.props.style.width)
   assert.deepEqual(fills, ['17%', '81%'])
-  // Low remaining turns amber; the reset time is in the hover title.
+  // Low remaining turns amber. Hovering shows only the reset, in the app's
+  // own tooltip after 100 ms (no native title, no repeated percentage).
   const five = nodes(quota(h)).find(n => n.props?.['data-window'] === '5h')
-  assert.match(five.props.title, /Current session: 17% left · resets /)
+  assert.equal(five.props.title, undefined)
+  assert.match(five.props['data-tip'], /^Resets (in |now|\w{2,4}\.? )/)
+  assert.doesNotMatch(five.props['data-tip'], /%|profile/)
+  const tip = nodes(quota(h)).find(n => n.type === 'Tip' && n.props.label === five.props['data-tip'])
+  assert.ok(tip, 'app tooltip missing')
+  assert.equal(tip.props.delayDuration, 100)
   h.dispose()
   const low = await boot({ provider: CLAUDE, providers: [{ slug: CLAUDE, name: 'C', usage: { windows: [{ label: 'Session', used_percent: 90, scope: 'account' }] } }] })
   assert.ok(nodes(quota(low)).some(n => n.props?.style?.background === 'var(--ui-status-warning)'))
@@ -817,14 +823,14 @@ const split = (chatRow, profileRow) => async (method, params) => method === 'ses
   ? RUNTIME(CLAUDE)
   : { provider: CLAUDE, providers: [params?.session_id ? chatRow : profileRow] }
 
-test('no chat reading: the profile reading stands in, marked on hover', async () => {
+test('no chat reading: the profile reading stands in', async () => {
   const h = harness({ provider: CLAUDE })
   h.setRequest(split({ slug: CLAUDE, name: 'C', usage: null }, { slug: CLAUDE, name: 'C', usage: { windows: WINDOWS } }))
   ;(await load(h)).register(h.ctx)
   await settle(); await settle()
   assert.deepEqual(bars(h), [['5h', '5h17%'], ['Week', 'Week81%']])
   const five = nodes(quota(h)).find(n => n.props?.['data-window'] === '5h')
-  assert.match(five.props.title, / · profile account$/)
+  assert.doesNotMatch(five.props['data-tip'], /profile/)
   // Both reads were made: with and without the chat.
   const reads = h.calls.filter(c => c[1] === 'model.options').map(c => Boolean(c[2]?.session_id))
   assert.ok(reads.includes(true) && reads.includes(false))
@@ -838,7 +844,7 @@ test('the chat reading wins over the profile reading when Hermes has it', async 
   ;(await load(h)).register(h.ctx)
   await settle(); await settle()
   assert.deepEqual(bars(h), [['5h', '5h60%']])
-  assert.doesNotMatch(nodes(quota(h)).find(n => n.props?.['data-window']).props.title, /profile account/)
+  assert.equal(nodes(quota(h)).find(n => n.props?.['data-window']).props['data-tip'], undefined)
   h.dispose()
 })
 
@@ -851,11 +857,11 @@ test('several accounts for the provider: no bars, a short hint says why', async 
   assert.equal(quota(h), undefined)
   const hint = nodes(panel(h)).find(n => n.props?.['data-quota-hint'])
   assert.equal(text(hint), 'Quota hidden · 2 accounts signed in')
-  assert.match(hint.props.title, /can't tell which/)
+  assert.ok(nodes(panel(h)).some(n => n.type === 'Tip' && /can't tell which/.test(n.props.label)))
   h.dispose()
 })
 
-test('a last-known reading shows dimmed, dated on hover', async () => {
+test('a last-known reading shows dimmed, its time in the tooltip', async () => {
   const last = { windows: [], last_known: { windows: WINDOWS, as_of: '2026-12-21T07:15:00+00:00', reason: 'rate_limited' } }
   const h = harness({ provider: CLAUDE })
   h.setRequest(split({ slug: CLAUDE, name: 'C', usage: null }, { slug: CLAUDE, name: 'C', usage: last }))
@@ -863,7 +869,7 @@ test('a last-known reading shows dimmed, dated on hover', async () => {
   await settle(); await settle()
   const five = nodes(quota(h)).find(n => n.props?.['data-window'] === '5h')
   assert.equal(five.props.style.opacity, 0.6)
-  assert.match(five.props.title, / · last known, as of /)
+  assert.match(five.props['data-tip'], / · Last known, \d/)
   h.dispose()
 })
 

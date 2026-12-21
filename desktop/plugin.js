@@ -362,30 +362,38 @@ function quotaWindows(usage) {
   return named.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label)).slice(0, 2)
 }
 
-function resetText(iso) {
+// When a window resets: relative within a day ("in 2 h 10 min"), else the
+// weekday and time ("Sat 12:00").
+function resetsLabel(iso, now = Date.now()) {
   const at = iso ? Date.parse(iso) : NaN
-  if (!Number.isFinite(at)) return ''
+  if (!Number.isFinite(at)) return null
+  const mins = Math.round((at - now) / 60000)
+  if (mins <= 0) return 'Resets now'
+  if (mins < 60) return `Resets in ${mins} min`
+  if (mins < 1440) return `Resets in ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}`
   const d = new Date(at)
-  const sameDay = d.toDateString() === new Date().toDateString()
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  return ` · resets ${sameDay ? time : `${d.toLocaleDateString([], { weekday: 'short' })} ${time}`}`
+  return `Resets ${d.toLocaleDateString([], { weekday: 'short' })} ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
 }
+
+function clockTime(iso) {
+  const at = iso ? Date.parse(iso) : NaN
+  return Number.isFinite(at) ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
+}
+
 
 const QUOTA_LABEL = { fontSize: '0.625rem', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--ui-text-tertiary)' }
 
 function Quota({ usage }) {
   if (usage?.accounts) {
-    return jsx('div', {
+    return jsx(Tip, { label: "Hermes can't tell which one this chat uses", side: 'bottom', delayDuration: 100, children: jsx('div', {
       'data-quota-hint': true,
-      title: "Hermes can't tell which of them this chat uses, so no quota is shown.",
       style: { marginTop: '0.375rem', fontSize: '0.6875rem', lineHeight: 1.3, color: 'var(--ui-text-tertiary)' },
       children: `Quota hidden · ${usage.accounts} accounts signed in`
-    })
+    }) })
   }
   const windows = quotaWindows(usage)
   if (!windows.length) return null
-  const source = usage.asOf ? ` · last known, ${resetText(usage.asOf).replace(' · resets ', 'as of ')}`
-    : usage.scope === 'profile' ? ' · profile account' : ''
+  const asOf = usage.asOf ? clockTime(usage.asOf) : null
   return jsxs('div', {
     'data-quota': true, style: { marginTop: '0.5rem' },
     children: [
@@ -394,8 +402,9 @@ function Quota({ usage }) {
         style: { display: 'grid', gridTemplateColumns: `repeat(${windows.length}, minmax(0, 1fr))`, gap: '0.75rem', marginTop: '0.25rem' },
         children: windows.map(w => {
           const low = w.left <= 15
-          return jsxs('div', {
-            title: `${w.title}: ${w.left}% left${resetText(w.resetsAt)}${source}`, 'data-window': w.label,
+          const tip = [resetsLabel(w.resetsAt), asOf && `Last known, ${asOf}`].filter(Boolean).join(' · ')
+          const cell = jsxs('div', {
+            'data-window': w.label, 'data-tip': tip || undefined,
             style: usage.asOf ? { opacity: 0.6 } : undefined,
             children: [
               jsxs('div', {
@@ -414,7 +423,9 @@ function Quota({ usage }) {
                 })
               })
             ]
-          }, w.label)
+          })
+          // The app's own tooltip, quick to answer: only when the window resets.
+          return tip ? jsx(Tip, { label: tip, side: 'bottom', delayDuration: 100, children: cell }, w.label) : jsx('div', { children: cell }, w.label)
         })
       })
     ]

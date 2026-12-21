@@ -58,7 +58,7 @@ Click the chip:
 
 - **Selected route**: the provider picked for this chat, by Hermes' full name.
   For subscriptions, **Remaining** shows the 5-hour and weekly windows as two
-  small bars (percent left; reset time on hover), from Hermes' own usage cache.
+  small bars (percent left; when it resets on hover), from Hermes' own usage cache.
   API keys show no bars: Hermes reports no balance for them. Where Hermes
   cannot attribute the chat's own reading (plugin providers such as Claude
   Code), the profile's reading is used if the profile has one account for that
