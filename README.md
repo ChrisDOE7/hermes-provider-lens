@@ -145,11 +145,13 @@ Desktop plugin SDK.
   calls to that chat's own profile: `session.info` (runtime provider) and
   `model.options` (selected provider, catalog names and the subscription
   usage Hermes already caches; read with and without the chat, after each
-  turn and every 3 minutes).
+  turn and every 3 minutes). Each `model.options` call can also make Hermes
+  refresh your plan usage from your signed-in providers in the background.
 - **Writes:** its own settings to Desktop plugin storage.
 - **Notifications:** in-app popups, and OS notifications only if you turn them on.
-- **No** network calls, file access, shell commands, credentials, agent tools,
-  hooks, middleware, background processes or telemetry.
+- The plugin itself makes **no** network calls and has no file access, shell
+  commands, credentials, agent tools, hooks, middleware, background processes
+  or telemetry.
 
 ## Development
 
